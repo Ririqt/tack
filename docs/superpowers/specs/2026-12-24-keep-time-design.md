@@ -104,7 +104,8 @@ clear the session count and start the melody again. `M`: sound. `Esc`: leave a t
 - **The closing chord belongs to the player.** A take has one more tap than the melody.
 - **Space presses a control when that control was reached by keyboard**, because that is what
   keyboard users expect. After a mouse click it goes back to being the big key.
-- **The key's click skips the compressor**, which otherwise delays every sound by 6 ms.
+- **No compressor.** The browser's own delays every sound by 6 ms, so a plain limiting curve keeps
+  the peaks in check instead.
 - **Fonts ship with the game** instead of loading from Google, so it looks right offline.
 - **Progress is saved shortly after you stop, not on every tap.** Old totals, melody and sound
   settings carry over.
