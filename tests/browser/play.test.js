@@ -1,0 +1,389 @@
+// Tapping freely, on the real page.
+"use strict";
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { launch, missing, isKeyDown, ROOT } = require("./harness.js");
+
+const KEY = "#space-keycap";
+const PHONE = { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true };
+let site;
+before(async () => {
+  if (!missing) site = await launch();
+});
+after(() => site && site.close());
+
+/** Every test gets a page of its own, and none may leave an error in the console. */
+const play = (name, options, body) => test(name, { skip: missing, timeout: 60000 }, async () => {
+  const page = await site.game({ clock: true, ...options });
+  await body(page);
+  assert.deepEqual(page.problems, []);
+  await page.context().close();
+});
+
+const text = (page, selector) => page.locator(selector).textContent();
+const tacks = async (page) => Number(await text(page, "#readout"));
+const chosen = (page) => page.locator("[data-melody][aria-checked=true]").getAttribute("data-melody");
+const soundOn = async (page) => (await page.locator("#btn-sound").getAttribute("aria-pressed")) === "true";
+const pressed = (page) => page.locator(KEY).evaluate((key) => key.classList.contains("is-pressed"));
+const bandSize = (page) => page.locator("#layers .is-on").count();
+const activeColumn = (page) => page.locator("#strip > *").evaluateAll((all) => all.findIndex((c) => c.classList.contains("is-active")));
+const needle = (page) => page.locator("#needle > *").evaluateAll((all) => {
+  const at = all.findIndex((tick) => tick.classList.contains("is-now"));
+  return at < 0 ? null : at - (all.length - 1) / 2;
+});
+
+async function centre(page) {
+  const box = await page.locator(KEY).boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Even taps on the space bar, then `gap` ms of waiting. */
+async function tap(page, times, gap = 250) {
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.press("Space");
+    await page.clock.runFor(gap);
+  }
+}
+
+async function tabTo(page, selector) {
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press("Tab");
+    if (await page.locator(selector).evaluate((element) => element === document.activeElement)) return;
+  }
+  assert.fail(`Tab never reaches ${selector}`);
+}
+
+test("the first touch is heard, and every touch only once", { skip: missing, timeout: 60000 }, async () => {
+  // Playwright counts its own questions to the page as the visitor's touch, so
+  // the key is measured on another page and this one is left alone until then.
+  const ruler = await site.game(PHONE);
+  const { x, y } = await centre(ruler);
+  const page = await site.game(PHONE);
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(500);
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(300);
+  await page.touchscreen.tap(x, y);
+  await page.waitForTimeout(300);
+  const keys = (await page.evaluate(() => window.sounds)).filter(isKeyDown);
+  assert.equal(keys.length, 3);
+  assert.ok(keys.every((sound) => sound.state === "running"), "nothing is scheduled on a stopped clock");
+  assert.ok(keys[1].when - keys[0].when > 0.2, "the first two taps are not heard together");
+  assert.equal(await tacks(page), 3);
+  assert.deepEqual(page.problems, []);
+});
+
+play("Space, Enter, a mouse press and an assistive click each tack once", {}, async (page) => {
+  await page.keyboard.press("Space");
+  assert.equal(await tacks(page), 1);
+  await page.keyboard.press("Enter");
+  assert.equal(await tacks(page), 2);
+  await page.locator(KEY).click();
+  assert.equal(await tacks(page), 3);
+  await page.clock.runFor(1000);
+  await page.locator(KEY).evaluate((key) => key.click()); // what screen readers and switches do
+  assert.equal(await tacks(page), 4);
+  assert.equal(await pressed(page), true, "the key moves for them too");
+  await page.clock.runFor(200);
+  assert.equal(await pressed(page), false);
+  await tabTo(page, KEY);
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Enter");
+  assert.equal(await tacks(page), 6, "and once each when the key has focus");
+  const { x, y } = await centre(page);
+  await page.mouse.click(x, y, { button: "right" });
+  assert.equal(await tacks(page), 6, "a right click is not a tap");
+});
+
+play("holding a key down acts once", {}, async (page) => {
+  const hold = async (name) => {
+    for (let i = 0; i < 6; i++) await page.keyboard.down(name);
+    await page.keyboard.up(name);
+  };
+  await hold("Space");
+  assert.equal(await tacks(page), 1);
+  await hold("Enter");
+  assert.equal(await tacks(page), 2);
+  await hold("m");
+  assert.equal(await soundOn(page), false);
+  await tabTo(page, "#btn-sound");
+  await hold("Enter");
+  assert.equal(await soundOn(page), true, "also on a focused button");
+  assert.equal(await tacks(page), 2);
+});
+
+play("two thumbs both count, and the key stays down until the last one lifts", PHONE, async (page) => {
+  const { x, y } = await centre(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...fingers) => cdp.send("Input.dispatchTouchEvent", {
+    type, touchPoints: fingers.map((id) => ({ id, x: x + id * 60 - 30, y })),
+  });
+  await touch("touchStart", 0);
+  await touch("touchStart", 0, 1);
+  assert.equal(await tacks(page), 2);
+  await touch("touchEnd", 1);
+  assert.equal(await pressed(page), true);
+  await touch("touchEnd");
+  assert.equal(await pressed(page), false);
+});
+
+play("the key is never left stuck down", {}, async (page) => {
+  const { x, y } = await centre(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  assert.equal(await pressed(page), true);
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  assert.equal(await pressed(page), false, "let go somewhere else");
+  await page.keyboard.down("Space");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  assert.equal(await pressed(page), false, "the window lost focus");
+  await page.keyboard.up("Space");
+  await page.keyboard.press("Space");
+  assert.equal(await tacks(page), 3);
+});
+
+play("the mouse never steals Space from the big key, but Tab may", {}, async (page) => {
+  await page.locator("#btn-sound").click();
+  assert.equal(await soundOn(page), false);
+  await page.keyboard.press("Space");
+  assert.equal(await tacks(page), 1);
+  assert.equal(await soundOn(page), false);
+
+  const box = await page.locator("#btn-sound").boundingBox();
+  await page.mouse.move(box.x + 5, box.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(2, 2);
+  await page.mouse.up();
+  await page.keyboard.press("Space");
+  assert.equal(await tacks(page), 2, "nor by letting go outside the button");
+
+  await tabTo(page, "#btn-sound");
+  await page.keyboard.press("Space");
+  assert.equal(await soundOn(page), true);
+  assert.equal(await tacks(page), 2);
+  await page.mouse.click(3, 3);
+  await page.keyboard.press("Space");
+  assert.equal(await tacks(page), 3, "touching the mouse again gives Space back");
+});
+
+play("number keys, clicks and arrows choose the melody", {}, async (page) => {
+  assert.equal(await chosen(page), "sunny");
+  const names = [];
+  for (const digit of "12345678") {
+    await page.keyboard.press(digit);
+    names.push(await chosen(page));
+  }
+  assert.deepEqual(names, ["sunny", "bach", "lofi", "pocket", "elise", "moon", "canon", "bee"]);
+  assert.match(await text(page, "#melody-readout"), /08.*BUMBLEBEE.*RIMSKY-KORSAKOV/);
+
+  await page.locator("[data-melody=moon]").click();
+  assert.equal(await chosen(page), "moon");
+  await page.keyboard.press("Space");
+  assert.equal(await tacks(page), 1, "a clicked melody does not keep Space");
+
+  await tabTo(page, "[data-melody=moon]");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await chosen(page), "canon");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await chosen(page), "sunny", "round the end");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await chosen(page), "bee");
+  await page.keyboard.press("Space");
+  assert.equal(await tacks(page), 2, "Space plays the melody just chosen");
+  await page.keyboard.press("2");
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.melody), "bach", "focus follows the choice");
+});
+
+play("the display follows the tune, page by page, and starts over at the end", {}, async (page) => {
+  await tap(page, 1);
+  assert.equal(await text(page, "#note-readout"), "F4");
+  assert.equal(await activeColumn(page), 0);
+  assert.equal(await page.locator("#strip > *").count(), 16);
+  await tap(page, 16);
+  assert.equal(await activeColumn(page), 0, "the second page");
+  await tap(page, 47);
+  assert.equal(await activeColumn(page), 15);
+  await tap(page, 1);
+  assert.equal(await activeColumn(page), 0);
+  assert.equal(await text(page, "#note-readout"), "F4", "from the top");
+  await page.keyboard.press("6");
+  assert.equal(await page.locator("#strip > *").count(), 12, "moonlight counts in threes");
+  assert.equal(await activeColumn(page), -1);
+});
+
+play("clearing starts the count and the melody again", {}, async (page) => {
+  await tap(page, 5);
+  await page.keyboard.press("c");
+  assert.equal(await tacks(page), 0);
+  await tap(page, 1);
+  assert.equal(await text(page, "#note-readout"), "F4");
+  await page.locator("#btn-clear").click();
+  assert.equal(await tacks(page), 0);
+  assert.match(await text(page, "#total-readout"), /6$/, "the total stays");
+});
+
+play("even tapping brings in the band one by one, and stopping sends it home", {}, async (page) => {
+  const heard = [];
+  for (let i = 1; i <= 30; i++) {
+    await tap(page, 1, 250);
+    if ([5, 6, 12, 20, 30].includes(i)) heard.push(await bandSize(page));
+  }
+  assert.deepEqual(heard, [0, 1, 2, 3, 4]);
+  assert.equal(await text(page, "#tps-readout"), "4.0");
+  await page.clock.runFor(1500);
+  assert.equal(await bandSize(page), 0);
+  assert.equal(await text(page, "#tps-readout"), "0.0");
+  assert.equal(await needle(page), null);
+});
+
+play("the needle shows early and late, not good and bad", {}, async (page) => {
+  await tap(page, 5, 250);
+  assert.equal(await needle(page), 0);
+  await page.clock.runFor(30); // 12% of a beat
+  await tap(page, 1, 250);
+  assert.equal(await needle(page), 4);
+  await tap(page, 5, 250);
+  await tap(page, 1, 212);
+  await tap(page, 1, 250);
+  assert.ok((await needle(page)) < -2);
+  assert.doesNotMatch(await text(page, "#lcd"), /EVEN|GRADE|MISS|GOOD|BAD/i);
+});
+
+play("tapping is not read out, and an idle page is perfectly still", {}, async (page) => {
+  await page.evaluate(() => {
+    window.changes = { spoken: 0, any: 0 };
+    const watch = (target, name) => new MutationObserver((all) => (window.changes[name] += all.length))
+      .observe(target, { subtree: true, childList: true, characterData: true, attributes: true });
+    watch(document.querySelector("#status"), "spoken");
+    watch(document.body, "any");
+  });
+  assert.equal(await page.locator("[aria-live], [role=status], [role=alert]").count(), 1);
+  await tap(page, 20, 200);
+  await page.clock.runFor(3000);
+  const { spoken, any } = await page.evaluate(() => window.changes);
+  assert.equal(spoken, 0);
+  assert.ok(any > 0);
+  await page.clock.runFor(10000);
+  assert.equal((await page.evaluate(() => window.changes)).any, any);
+});
+
+play("progress is kept, but not written on every tap", {}, async (page) => {
+  await page.evaluate(() => {
+    window.writes = 0;
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (...args) {
+      window.writes++;
+      return setItem.apply(this, args);
+    };
+  });
+  await tap(page, 20, 200);
+  assert.equal(await page.evaluate(() => window.writes), 0);
+  await page.clock.runFor(1000);
+  assert.equal(await page.evaluate(() => window.writes), 1);
+  await page.keyboard.press("5");
+  await page.keyboard.press("m");
+  await tap(page, 1, 0);
+  await page.reload(); // straight away, before the pause that normally saves
+  assert.equal(await chosen(page), "elise");
+  assert.equal(await soundOn(page), false);
+  assert.match(await text(page, "#total-readout"), /21$/);
+  assert.equal(await tacks(page), 0);
+});
+
+play("a returning player keeps their old total and settings", {
+  setup: () => {
+    localStorage.setItem("tack01.totalTacks", "1234");
+    localStorage.setItem("tack01.activeBank", "lofi");
+    localStorage.setItem("tack01.soundEnabled", "false");
+  },
+}, async (page) => {
+  assert.match(await text(page, "#total-readout"), /1,234$/);
+  assert.equal(await chosen(page), "lofi");
+  assert.equal(await soundOn(page), false);
+});
+
+play("the browser's own shortcuts are left alone", {}, async (page) => {
+  await tap(page, 3);
+  for (const shortcut of ["Control+c", "Meta+m", "Alt+2"]) await page.keyboard.press(shortcut);
+  assert.equal(await tacks(page), 3);
+  assert.equal(await soundOn(page), true);
+  assert.equal(await chosen(page), "sunny");
+});
+
+play("letters work on a keyboard that does not type Latin ones", {}, async (page) => {
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ь", code: "KeyM", bubbles: true })));
+  assert.equal(await soundOn(page), false);
+});
+
+play("a touch is felt, a key press is not", {
+  ...PHONE,
+  setup: () => {
+    window.buzzes = [];
+    navigator.vibrate = (ms) => window.buzzes.push(ms);
+  },
+}, async (page) => {
+  const { x, y } = await centre(page);
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await page.keyboard.press("Space");
+  assert.equal((await page.evaluate(() => window.buzzes)).length, 2);
+});
+
+play("a hidden page saves, lets go of the key and gives the speakers back", {}, async (page) => {
+  await page.keyboard.down("Space");
+  const states = await page.evaluate(async () => {
+    const suspended = new Promise((resolve) => {
+      const suspend = AudioContext.prototype.suspend;
+      AudioContext.prototype.suspend = function () {
+        resolve(true);
+        return suspend.call(this);
+      };
+    });
+    window.suspended = suspended;
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    return { save: JSON.parse(localStorage.getItem("tack.save")) };
+  });
+  assert.equal(states.save.total, 1);
+  assert.equal(await pressed(page), false);
+  await page.clock.runFor(200);
+  assert.equal(await page.evaluate(() => window.suspended), true);
+});
+
+play("it plays on in silence without Web Audio", {
+  setup: () => {
+    delete window.AudioContext;
+    delete window.webkitAudioContext;
+  },
+}, async (page) => {
+  await tap(page, 30);
+  assert.equal(await tacks(page), 30);
+  assert.equal(await bandSize(page), 4);
+  await page.keyboard.press("2");
+  await page.keyboard.press("m");
+  await page.keyboard.press("m");
+  await tap(page, 2);
+  assert.equal(await tacks(page), 32);
+});
+
+play("it plays where storage is forbidden", {
+  setup: () => {
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("denied", "SecurityError"); } });
+  },
+}, async (page) => {
+  await tap(page, 3);
+  await page.clock.runFor(2000);
+  assert.equal(await tacks(page), 3);
+});
+
+play("it opens with a double-click, straight from disk", {
+  address: pathToFileURL(path.join(ROOT, "index.html")).href,
+}, async (page) => {
+  await tap(page, 2);
+  assert.equal(await tacks(page), 2);
+});
