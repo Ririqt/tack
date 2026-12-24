@@ -1,368 +1,394 @@
-/* TACK-01 Interaction Controller
- * Handles zero-latency Spacebar + mouse/touch input, live TPS metering,
- * 16-step LCD pitch visualizer, milestones, and localStorage persistence.
+/* TACK-01 the instrument
+ * Turns presses into notes, and shows what they did.
  */
-
 (function () {
   "use strict";
 
-  const STORAGE_KEYS = {
-    best: "tack01.bestScore",
-    total: "tack01.totalTacks",
-    bank: "tack01.activeBank",
-    sound: "tack01.soundEnabled"
-  };
+  const { groove, melodies, findMelody, createStore, AudioEngine } = window.Tack;
 
-  const BANK_ORDER = ["sunny", "bach", "lofi", "pocket"];
-  const MILESTONES = [10, 50, 150, 350, 750];
+  const NEEDLE_REACH = 10; // ticks on each side of the middle
+  const NEEDLE_STEP = 0.03; // of a beat, for each tick
+  const CHIME_EVERY = 100; // taps in a session
+  const SAVE_AFTER = 500; // ms without a change
 
-  const audio = new window.TackAudioEngine();
+  const $ = (id) => document.getElementById(id);
+  const key = $("space-keycap");
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
-  // DOM references
-  const powerLed = document.getElementById("power-led");
-  const btnSound = document.getElementById("btn-sound");
-  const btnReset = document.getElementById("btn-reset");
-  const scoreReadout = document.getElementById("score-readout");
-  const scoreGhost = document.getElementById("score-ghost");
-  const scoreLive = document.getElementById("score-live");
-  const bestReadout = document.getElementById("best-readout");
-  const tpsReadout = document.getElementById("tps-readout");
-  const noteReadout = document.getElementById("note-readout");
-  const sequencerStrip = document.getElementById("sequencer-strip");
-  const bankMeta = document.getElementById("bank-meta");
-  const streakMeta = document.getElementById("streak-meta");
-  const bankButtons = Array.from(document.querySelectorAll(".bank-btn"));
-  const spaceKeycap = document.getElementById("space-keycap");
-  const markPips = Array.from(document.querySelectorAll(".mark-pip"));
-
-  // Persistent state
-  const state = {
-    score: 0,
-    best: readNumber(STORAGE_KEYS.best, 0),
-    total: readNumber(STORAGE_KEYS.total, 0),
-    bankId: readBank(STORAGE_KEYS.bank, "sunny"),
-    soundEnabled: readBool(STORAGE_KEYS.sound, true),
-    step: 0,
-    tapTimestamps: [],
-    isSpaceDown: false,
-    ledTimer: null,
-    bumpTimer: null
-  };
-
-  function readNumber(key, fallback) {
+  function openStorage() {
     try {
-      const raw = localStorage.getItem(key);
-      const parsed = Number.parseInt(raw, 10);
-      return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+      return window.localStorage;
     } catch (_) {
-      return fallback;
+      return null; // forbidden here, so the game will forget
     }
   }
 
-  function readBank(key, fallback) {
-    try {
-      const val = localStorage.getItem(key);
-      return val && window.TACK_BANKS[val] ? val : fallback;
-    } catch (_) {
-      return fallback;
+  const store = createStore(openStorage(), melodies);
+  const audio = new AudioEngine();
+  const tracker = groove.createTracker();
+  audio.enabled = store.data.sound;
+
+  let melody = findMelody(store.data.melody);
+  let next = 0; // the step the next tap plays
+  let session = 0; // taps since the count was cleared
+  let recent = []; // times of the last few taps
+  let watching = 0;
+  let saving = 0;
+
+  // What the display is showing about the last tap.
+  const view = { index: -1, note: "--", level: 0, offset: null, before: null };
+
+  // ---- The display. Everything on it is written here, and only when it changes.
+
+  function write(element, text) {
+    if (element.textContent !== text) element.textContent = text;
+  }
+
+  function set(element, name, value) {
+    if (element.getAttribute(name) !== String(value)) element.setAttribute(name, value);
+  }
+
+  function fill(parent, count) {
+    parent.replaceChildren(...Array.from({ length: count }, () => document.createElement("i")));
+    return [...parent.children];
+  }
+
+  const ticks = fill($("needle"), 2 * NEEDLE_REACH + 1);
+  const layers = [...$("layers").children];
+  const [ghost, digits] = $("readout").children;
+  let columns = [];
+  let columnsShow = "";
+
+  const pads = melodies.map((tune) => {
+    const pad = document.createElement("button");
+    pad.type = "button";
+    pad.className = "pad";
+    pad.dataset.melody = tune.id;
+    pad.setAttribute("role", "radio");
+    for (const [name, text] of [["number", tune.code], ["name", tune.name.toUpperCase()], ["mark", ""]]) {
+      const part = document.createElement("span");
+      part.className = `pad-${name}`;
+      part.textContent = text;
+      pad.append(part);
     }
+    pad.addEventListener("click", () => choose(tune));
+    $("pads").append(pad);
+    return pad;
+  });
+
+  /** Taps a second over the last few taps. */
+  function speed() {
+    const span = recent[recent.length - 1] - recent[0];
+    return span > 0 ? ((recent.length - 1) * 1000) / span : 0;
   }
 
-  function readBool(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      if (raw === null) return fallback;
-      return raw === "true";
-    } catch (_) {
-      return fallback;
-    }
+  function paint() {
+    const best = store.data.best[melody.id];
+    write(ghost, "0".repeat(Math.max(0, 5 - String(session).length)));
+    write(digits, String(session));
+    write($("best-readout"), best ? `${best.grade} ${best.evenness.toFixed(1)}` : "--");
+    write($("tps-readout"), speed().toFixed(1));
+    write($("note-readout"), view.note);
+    write($("melody-title"), `${melody.code} · ${melody.title}`.toUpperCase());
+    write($("melody-subtitle"), ` · ${melody.subtitle}`.toUpperCase());
+    write($("total-readout"), `TOTAL ${store.data.total.toLocaleString("en-US")}`);
+    set($("btn-sound"), "aria-pressed", audio.enabled);
+    layers.forEach((layer, i) => layer.classList.toggle("is-on", i < view.level));
+    paintNeedle();
+    paintStrip();
+    paintPads();
   }
 
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEYS.best, String(state.best));
-      localStorage.setItem(STORAGE_KEYS.total, String(state.total));
-      localStorage.setItem(STORAGE_KEYS.bank, state.bankId);
-      localStorage.setItem(STORAGE_KEYS.sound, String(state.soundEnabled));
-    } catch (_) {
-      // Ignore storage quota or sandbox errors
-    }
-  }
-
-  function formatNumber(n) {
-    return n.toLocaleString("en-US");
-  }
-
-  function updateScoreDisplay(animate) {
-    const digits = String(state.score);
-    const padLen = Math.max(0, 5 - digits.length);
-    scoreGhost.textContent = "0".repeat(padLen);
-    scoreLive.textContent = digits;
-
-    bestReadout.textContent = formatNumber(state.best);
-    streakMeta.textContent = "TOTAL " + formatNumber(state.total);
-
-    if (animate) {
-      scoreReadout.classList.add("is-bumped");
-      clearTimeout(state.bumpTimer);
-      state.bumpTimer = setTimeout(() => {
-        scoreReadout.classList.remove("is-bumped");
-      }, 70);
-    }
-  }
-
-  function updateMilestones(justCrossedThreshold) {
-    markPips.forEach((pip, index) => {
-      const threshold = MILESTONES[index];
-      pip.classList.remove("level-1", "level-2", "level-3", "level-4", "level-5", "is-fresh");
-      if (state.total >= threshold) {
-        pip.classList.add("level-" + (index + 1));
-        if (justCrossedThreshold === threshold) {
-          pip.classList.add("is-fresh");
-          setTimeout(() => pip.classList.remove("is-fresh"), 280);
-        }
-      }
+  function paintNeedle() {
+    const tickOf = (offset) =>
+      offset === null ? -1 : NEEDLE_REACH + clamp(Math.round(offset / NEEDLE_STEP), -NEEDLE_REACH, NEEDLE_REACH);
+    const now = tickOf(view.offset);
+    const before = tickOf(view.before);
+    ticks.forEach((tick, i) => {
+      tick.classList.toggle("is-now", i === now);
+      tick.classList.toggle("is-before", i === before && i !== now);
     });
   }
 
-  function buildSequencerDOM() {
-    sequencerStrip.innerHTML = "";
-    for (let i = 0; i < 16; i++) {
-      const col = document.createElement("div");
-      col.className = "seq-col" + (i % 4 === 0 ? " is-downbeat" : "");
-
-      const track = document.createElement("div");
-      track.className = "seq-bar-track";
-
-      const bar = document.createElement("div");
-      bar.className = "seq-bar";
-      bar.style.height = "20%";
-
-      const pip = document.createElement("div");
-      pip.className = "seq-pip";
-
-      track.appendChild(bar);
-      col.appendChild(track);
-      col.appendChild(pip);
-      sequencerStrip.appendChild(col);
+  /** One page of the melody, each column as tall as its note is high. */
+  function paintStrip() {
+    const from = Math.floor(clamp(view.index, 0, melody.steps.length - 1) / melody.page) * melody.page;
+    const shows = `${melody.id} ${from}`;
+    if (shows !== columnsShow) {
+      columnsShow = shows;
+      const steps = melody.steps.slice(from, from + melody.page);
+      const pitches = steps.map(({ notes }) => notes[notes.length - 1].midi);
+      const low = Math.min(...pitches);
+      const range = Math.max(1, Math.max(...pitches) - low);
+      if (columns.length !== steps.length) columns = fill($("strip"), steps.length);
+      columns.forEach((column, i) => {
+        column.style.setProperty("--height", 0.2 + (0.8 * (pitches[i] - low)) / range);
+        column.classList.toggle("is-downbeat", steps[i].downbeat);
+      });
     }
-  }
-
-  function renderSequencer(activeStepIndex) {
-    const bank = audio.getBank(state.bankId);
-    const totalNotes = bank.notes.length;
-    const pageStart = activeStepIndex >= 0
-      ? Math.floor((activeStepIndex % totalNotes) / 16) * 16
-      : 0;
-    const pageNotes = bank.notes.slice(pageStart, pageStart + 16);
-
-    // Map frequencies to normalized 22%–100% bar heights
-    const freqs = pageNotes.map((n) => audio.getNoteFrequency(n));
-    const minF = Math.min(...freqs);
-    const maxF = Math.max(...freqs);
-    const span = Math.max(1, maxF - minF);
-
-    const activeInPage = activeStepIndex >= 0 ? (activeStepIndex % totalNotes) - pageStart : -1;
-    const cols = sequencerStrip.children;
-
-    for (let i = 0; i < 16; i++) {
-      const col = cols[i];
-      if (!col) continue;
-      const bar = col.querySelector(".seq-bar");
-      const norm = (freqs[i] - minF) / span;
-      const pct = Math.round(22 + norm * 78);
-      bar.style.height = pct + "%";
-
-      col.classList.toggle("is-active", i === activeInPage);
-      col.classList.toggle("is-played", activeInPage >= 0 && i < activeInPage);
-    }
-  }
-
-  function selectBank(bankId, silent) {
-    if (!window.TACK_BANKS[bankId]) return;
-    state.bankId = bankId;
-    state.step = 0;
-
-    const bank = audio.getBank(bankId);
-    bankMeta.textContent = bank.code + " · " + bank.name + " · " + bank.subtitle;
-
-    bankButtons.forEach((btn) => {
-      const selected = btn.dataset.bank === bankId;
-      btn.classList.toggle("is-selected", selected);
-      btn.setAttribute("aria-checked", String(selected));
+    columns.forEach((column, i) => {
+      column.classList.toggle("is-active", from + i === view.index);
+      column.classList.toggle("is-played", from + i < view.index);
     });
+  }
 
-    renderSequencer(-1);
-    saveState();
+  function paintPads() {
+    melodies.forEach((tune, i) => {
+      const best = store.data.best[tune.id];
+      const about = tune.title === tune.name ? tune.subtitle : `${tune.title}, ${tune.subtitle}`;
+      set(pads[i], "aria-checked", tune === melody);
+      set(pads[i], "tabindex", tune === melody ? 0 : -1);
+      set(pads[i], "aria-label", `${tune.code} ${tune.name}: ${about}, ${best ? `best grade ${best.grade}` : "no grade yet"}`);
+      set(pads[i], "data-grade", best ? best.grade : "");
+    });
+  }
 
-    if (!silent) {
-      audio.playSwitchClick();
+  function blink() {
+    const led = $("power-led");
+    led.classList.add("is-lit");
+    clearTimeout(blink.timer);
+    blink.timer = setTimeout(() => led.classList.remove("is-lit"), 95);
+  }
+
+  /** For screen readers. Tapping itself is never announced. */
+  function say(text) {
+    const status = $("status");
+    status.textContent = status.textContent === text ? `${text}\u00a0` : text; // or a repeat goes unread
+  }
+
+  // ---- Playing
+
+  function tack(time) {
+    const beat = tracker.tap(time);
+    const index = next;
+    next = (index + 1) % melody.steps.length;
+    audio.strike(melody, index, beat);
+
+    session += 1;
+    store.data.total += 1;
+    if (session % CHIME_EVERY === 0) audio.chime(melody);
+    recent = beat.verdict === "start" ? [time] : [...recent.slice(-8), time];
+    show(index, beat);
+    blink();
+    paint();
+    saveSoon();
+    if (!watching) watching = setInterval(watch, 100);
+  }
+
+  function show(index, beat) {
+    view.index = index;
+    view.note = melody.steps[index].label;
+    view.level = beat.level;
+    view.before = view.offset;
+    view.offset = beat.offset;
+  }
+
+  /** The beat is over. The melody stays where it is. */
+  function pause() {
+    clearInterval(watching);
+    watching = 0;
+    tracker.reset();
+    recent = [];
+    view.level = 0;
+    view.offset = view.before = null;
+    paint();
+  }
+
+  function watch() {
+    if (!tracker.idle(performance.now())) return;
+    audio.rest();
+    pause();
+  }
+
+  function restart() {
+    next = 0;
+    view.index = -1;
+    view.note = "--";
+    audio.hush();
+    audio.tick();
+    pause();
+  }
+
+  function choose(tune) {
+    melody = tune;
+    store.data.melody = tune.id;
+    audio.prepare(tune);
+    restart();
+    saveSoon();
+  }
+
+  function clear() {
+    session = 0;
+    restart();
+    say("Cleared");
+  }
+
+  function toggleSound() {
+    audio.enabled = store.data.sound = !store.data.sound;
+    if (audio.enabled) {
+      audio.unlock();
+      audio.tick();
+    } else {
+      audio.hush();
     }
+    paint();
+    saveSoon();
   }
 
-  function updateSoundButton() {
-    audio.setEnabled(state.soundEnabled);
-    btnSound.classList.toggle("is-active", state.soundEnabled);
-    btnSound.setAttribute("aria-pressed", String(state.soundEnabled));
+  // ---- Saving, once the player pauses or leaves
+
+  function save() {
+    clearTimeout(saving);
+    saving = 0;
+    store.save();
+    paint(); // another tab may have added to the total
   }
 
-  function computeTPS(now) {
-    const windowMs = 1500;
-    while (state.tapTimestamps.length > 0 && now - state.tapTimestamps[0] > windowMs) {
-      state.tapTimestamps.shift();
+  function saveSoon() {
+    clearTimeout(saving);
+    saving = setTimeout(save, SAVE_AFTER);
+  }
+
+  // ---- The big key. It can be held by several things at once: two thumbs, or a
+  // finger and the space bar. Each press counts, and it comes up after the last.
+
+  const holding = new Set();
+
+  function press(by, time) {
+    if (holding.has(by)) return;
+    holding.add(by);
+    key.classList.add("is-pressed");
+    tack(time);
+  }
+
+  function release(by) {
+    if (!holding.delete(by)) return false;
+    if (holding.size === 0) {
+      key.classList.remove("is-pressed");
+      audio.keyUp();
     }
-    return state.tapTimestamps.length / (windowMs / 1000);
+    return true;
   }
 
-  function triggerTack() {
+  function releaseAll() {
+    holding.clear();
+    key.classList.remove("is-pressed");
+  }
+
+  /** When the press happened, which is a little before the page hears of it. */
+  function timeOf(event) {
     const now = performance.now();
-    state.tapTimestamps.push(now);
-    const tps = computeTPS(now);
-
-    const prevTotal = state.total;
-    state.score += 1;
-    state.total += 1;
-    if (state.score > state.best) {
-      state.best = state.score;
-    }
-
-    const playedStep = state.step;
-    const noteName = audio.playStep(state.bankId, playedStep, tps);
-    state.step += 1;
-
-    // Milestone chime check
-    let crossed = null;
-    for (const m of MILESTONES) {
-      if (prevTotal < m && state.total >= m) {
-        crossed = m;
-        audio.playMilestoneChime(state.bankId);
-        break;
-      }
-    }
-    if (!crossed && state.score > 0 && state.score % 100 === 0) {
-      audio.playMilestoneChime(state.bankId);
-    }
-
-    // Visual updates
-    noteReadout.textContent = noteName;
-    tpsReadout.textContent = tps.toFixed(1);
-    updateScoreDisplay(true);
-    renderSequencer(playedStep);
-    updateMilestones(crossed);
-
-    powerLed.classList.add("is-lit");
-    clearTimeout(state.ledTimer);
-    state.ledTimer = setTimeout(() => {
-      powerLed.classList.remove("is-lit");
-    }, 95);
-
-    saveState();
+    const age = now - event.timeStamp;
+    return age >= 0 && age < 1000 ? event.timeStamp : now; // some browsers use another clock
   }
 
-  function resetSession() {
-    audio.playSwitchClick();
-    state.score = 0;
-    state.step = 0;
-    state.tapTimestamps.length = 0;
-    noteReadout.textContent = "--";
-    tpsReadout.textContent = "0.0";
-    updateScoreDisplay(false);
-    renderSequencer(-1);
+  /** Felt under the finger. Browsers refuse it, loudly, until the first touch is over. */
+  function buzz() {
+    const { userActivation, vibrate } = navigator;
+    if (vibrate && (!userActivation || userActivation.hasBeenActive)) navigator.vibrate(10);
   }
 
-  // Spacebar + shortcut keys
-  window.addEventListener("keydown", (e) => {
-    if (e.code === "Space") {
-      e.preventDefault();
-      if (e.repeat) return;
-      state.isSpaceDown = true;
-      spaceKeycap.classList.add("is-pressed");
-      triggerTack();
+  // Browsers only allow sound from inside a gesture, and disagree on which ones count.
+  for (const type of ["pointerdown", "pointerup", "touchend", "keydown", "click"]) {
+    window.addEventListener(type, () => audio.unlock(), { capture: true, passive: true });
+  }
+
+  let lifted = -Infinity; // when a pointer last let go of the key
+
+  key.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    if (event.pointerType === "touch") buzz();
+    press(event.pointerId, timeOf(event));
+  });
+  for (const type of ["pointerup", "pointercancel"]) {
+    window.addEventListener(type, (event) => {
+      if (release(event.pointerId)) lifted = timeOf(event);
+    });
+  }
+  key.addEventListener("click", (event) => {
+    // Presses by finger, mouse and keyboard have been counted by now. Screen
+    // readers, switches and voice control send nothing but this click.
+    const time = timeOf(event);
+    if (time - lifted < 500) return;
+    const by = {};
+    press(by, time);
+    setTimeout(() => release(by), 90);
+  });
+  key.addEventListener("contextmenu", (event) => event.preventDefault());
+
+  // ---- Buttons and keys
+
+  $("btn-clear").addEventListener("click", clear);
+  $("btn-sound").addEventListener("click", toggleSound);
+
+  // The mouse never leaves focus behind on a button, so Space stays the big key.
+  // A button that has focus was reached by keyboard, and Space presses it.
+  document.addEventListener("mousedown", (event) => {
+    if (event.target.closest("button")) event.preventDefault();
+  });
+  document.addEventListener("pointerdown", () => {
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  });
+
+  $("pads").addEventListener("keydown", (event) => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const at = (melodies.indexOf(melody) + by + melodies.length) % melodies.length;
+    choose(melodies[at]);
+    pads[at].focus();
+  });
+
+  const SHORTCUTS = {
+    c: clear,
+    m() {
+      toggleSound();
+      say(audio.enabled ? "Sound on" : "Sound off");
+    },
+  };
+
+  function chooseByNumber(number) {
+    const inPads = $("pads").contains(document.activeElement);
+    choose(melodies[number - 1]);
+    if (inPads) pads[number - 1].focus();
+    else say(`${melody.title}, ${melody.subtitle}`);
+  }
+
+  window.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    if (event.code === "Space" || event.key === " " || event.key === "Enter") {
+      const button = document.activeElement && document.activeElement.closest("button");
+      const presses = button && button !== key && !pads.includes(button);
+      if (!presses || event.repeat) event.preventDefault();
+      if (!presses && !event.repeat) press(event.code || event.key, timeOf(event));
       return;
     }
 
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-
-    if (e.key >= "1" && e.key <= "4") {
-      const idx = Number.parseInt(e.key, 10) - 1;
-      selectBank(BANK_ORDER[idx], false);
-    } else if (e.key === "m" || e.key === "M") {
-      state.soundEnabled = !state.soundEnabled;
-      updateSoundButton();
-      saveState();
-    } else if (e.key === "r" || e.key === "R") {
-      resetSession();
-    }
+    if (event.repeat) return;
+    const typed = String(event.key).toLowerCase();
+    const letter = /^[a-z]$/.test(typed) ? typed : String(event.code).replace("Key", "").toLowerCase();
+    const number = /^(?:Digit|Numpad)([1-8])$/.exec(event.code) || /^([1-8])$/.exec(typed);
+    if (number) chooseByNumber(Number(number[1]));
+    else if (SHORTCUTS[letter]) SHORTCUTS[letter]();
+  });
+  window.addEventListener("keyup", (event) => {
+    if (release(event.code || event.key)) event.preventDefault(); // or some browsers click the button too
   });
 
-  window.addEventListener("keyup", (e) => {
-    if (e.code === "Space") {
-      state.isSpaceDown = false;
-      spaceKeycap.classList.remove("is-pressed");
-    }
+  // ---- Leaving
+
+  window.addEventListener("blur", releaseAll);
+  window.addEventListener("pagehide", () => saving && save());
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) return;
+    releaseAll();
+    pause();
+    audio.sleep();
+    if (saving) save();
   });
 
-  window.addEventListener("blur", () => {
-    state.isSpaceDown = false;
-    spaceKeycap.classList.remove("is-pressed");
-  });
-
-  // Zero-latency mouse / touch input on the sculpted spacebar
-  spaceKeycap.addEventListener("pointerdown", (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    spaceKeycap.classList.add("is-pressed");
-    triggerTack();
-  });
-
-  const releasePointer = () => {
-    if (!state.isSpaceDown) {
-      spaceKeycap.classList.remove("is-pressed");
-    }
-  };
-  spaceKeycap.addEventListener("pointerup", releasePointer);
-  spaceKeycap.addEventListener("pointercancel", releasePointer);
-  spaceKeycap.addEventListener("pointerleave", releasePointer);
-
-  // Prevent spacebar button double-firing via click after keydown
-  spaceKeycap.addEventListener("click", (e) => {
-    e.preventDefault();
-  });
-
-  // Bank buttons
-  bankButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      selectBank(btn.dataset.bank, false);
-      btn.blur();
-    });
-  });
-
-  // Utility switches
-  btnSound.addEventListener("click", () => {
-    state.soundEnabled = !state.soundEnabled;
-    updateSoundButton();
-    if (state.soundEnabled) {
-      audio.playSwitchClick();
-    }
-    saveState();
-    btnSound.blur();
-  });
-
-  btnReset.addEventListener("click", () => {
-    resetSession();
-    btnReset.blur();
-  });
-
-  // Smooth TPS decay when user pauses tapping
-  setInterval(() => {
-    const tps = computeTPS(performance.now());
-    tpsReadout.textContent = tps.toFixed(1);
-  }, 150);
-
-  // Boot
-  buildSequencerDOM();
-  updateSoundButton();
-  selectBank(state.bankId, true);
-  updateScoreDisplay(false);
-  updateMilestones(null);
+  paint();
+  audio.prepare(melody);
 })();

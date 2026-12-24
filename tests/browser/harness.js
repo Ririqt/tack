@@ -24,6 +24,21 @@ try {
   // Reported through `missing`.
 }
 
+/** Runs in the page before the game does: keeps a list of every sound that is started. */
+function listen() {
+  window.sounds = [];
+  for (const { prototype } of [AudioBufferSourceNode, OscillatorNode]) {
+    const { start } = prototype;
+    prototype.start = function (when = 0, ...rest) {
+      const { currentTime, state } = this.context;
+      window.sounds.push({ when, currentTime, state, length: this.buffer ? this.buffer.duration : null });
+      return start.call(this, when, ...rest);
+    };
+  }
+}
+/** The key going down is the only sound of this length. */
+const isKeyDown = (sound) => sound.length !== null && Math.abs(sound.length - 0.045) < 0.001;
+
 function serve() {
   const server = http.createServer((request, response) => {
     const name = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
@@ -49,6 +64,7 @@ async function launch() {
   async function page(options = {}) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
     const visit = await context.newPage();
+    visit.setDefaultTimeout(3000); // the page is local, so anything slower is missing
     visit.problems = [];
     visit.on("pageerror", (error) => visit.problems.push(String(error)));
     visit.on("console", (message) => message.type() === "error" && visit.problems.push(message.text()));
@@ -59,6 +75,19 @@ async function launch() {
     url,
     browser,
     page,
+    /**
+     * The game. `setup` runs in the page before anything else does. With
+     * `clock`, time stands still except when the test calls `page.clock.runFor`.
+     */
+    async game({ clock = false, setup, address = url, ...options } = {}) {
+      const visit = await page(options);
+      if (setup) await visit.addInitScript(setup);
+      else await visit.addInitScript(listen);
+      if (clock) await visit.clock.install({ time: 0 });
+      await visit.goto(address);
+      if (clock) await visit.clock.pauseAt(1000);
+      return visit;
+    },
     /** A bare page with the sound engine and the tools to measure it. */
     async studio() {
       const visit = await page();
@@ -80,4 +109,4 @@ async function launch() {
   };
 }
 
-module.exports = { ROOT, IDS, launch, missing: playwright ? false : "Playwright is not installed" };
+module.exports = { ROOT, IDS, isKeyDown, launch, missing: playwright ? false : "Playwright is not installed" };
