@@ -21,22 +21,28 @@
         <div class="lcd-screen" id="lcd" data-mode="free" role="group" aria-label="Display">
           <div class="lcd-top">
             <div class="counter">
-              <span class="lcd-label" id="readout-label">TACKS</span>
+              <span class="lcd-label"><span id="readout-label">TACKS</span><span class="lcd-tag" id="new-best" hidden>NEW BEST</span></span>
               <span class="readout" id="readout"><span class="ghost" aria-hidden="true"></span><span class="digits"></span></span>
             </div>
             <dl class="telemetry">
+              <div class="for-result"><dt class="lcd-label">EVEN</dt><dd id="even-readout"></dd></div>
               <div><dt class="lcd-label">BEST</dt><dd id="best-readout"></dd></div>
               <div><dt class="lcd-label" title="Taps per second">TPS</dt><dd id="tps-readout"></dd></div>
-              <div><dt class="lcd-label">NOTE</dt><dd id="note-readout"></dd></div>
+              <div class="not-result"><dt class="lcd-label">NOTE</dt><dd id="note-readout"></dd></div>
             </dl>
           </div>
 
-          <div class="timing" aria-hidden="true">
+          <div class="timing not-result" aria-hidden="true">
             <span class="lcd-label">EARLY</span>
             <div class="needle" id="needle"></div>
             <span class="lcd-label">LATE</span>
           </div>
-          <div class="strip" id="strip" aria-hidden="true"></div>
+          <div class="strip not-result" id="strip" aria-hidden="true"></div>
+          <div class="misses for-result" aria-hidden="true">
+            <span class="lcd-label">LATE</span>
+            <div class="graph" id="graph"></div>
+            <span class="lcd-label">EARLY</span>
+          </div>
           <ul class="layers" id="layers" aria-hidden="true">
             <li>BASS</li>
             <li>DRUMS</li>
@@ -53,6 +59,8 @@
 
       <div class="panel">
         <div class="switches" role="group" aria-label="Controls">
+          <button type="button" class="switch" id="btn-rec" aria-label="REC: record a take" title="Record (R)">REC</button>
+          <button type="button" class="switch" id="btn-play" aria-label="PLAY: hear your take" title="Play back (P)">PLAY</button>
           <button type="button" class="switch" id="btn-clear" aria-label="CLR: clear the count and start the melody again" title="Clear (C)">CLR</button>
           <button type="button" class="switch" id="btn-sound" aria-label="SND: sound" title="Sound (M)">SND</button>
         </div>

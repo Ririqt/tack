@@ -1,5 +1,13 @@
 /* TACK-01 the instrument
  * Turns presses into notes, and shows what they did.
+ *
+ *            REC            tap              last tap
+ *     free ───────► armed ───────► recording ───────► result
+ *                     ▲                │                 │
+ *                     └── too long ────┘ ◄──── tap ──────┘
+ *
+ * REC and Esc go back to free from anywhere. A take can be played back from any
+ * of these, which puts the display in "playing" and then back where it was.
  */
 (function () {
   "use strict";
@@ -8,8 +16,13 @@
 
   const NEEDLE_REACH = 10; // ticks on each side of the middle
   const NEEDLE_STEP = 0.03; // of a beat, for each tick
+  const GRAPH_COLUMNS = 48;
+  const GRAPH_REACH = 0.35; // of a beat, for a full column
   const CHIME_EVERY = 100; // taps in a session
   const SAVE_AFTER = 500; // ms without a change
+  const HANDS_KEEP_GOING = 900; // ms after a take in which taps do nothing
+  const AHEAD = 150; // ms between placing a sound in playback and hearing it
+  const LAST_CHORD = 1500; // ms it gets before playback ends
 
   const $ = (id) => document.getElementById(id);
   const key = $("space-keycap");
@@ -25,18 +38,23 @@
 
   const store = createStore(openStorage(), melodies);
   const audio = new AudioEngine();
-  const tracker = groove.createTracker();
+  const tracker = groove.createTracker(); // follows free tapping; a take follows itself
   audio.enabled = store.data.sound;
 
+  let mode = "free";
   let melody = findMelody(store.data.melody);
-  let next = 0; // the step the next tap plays
+  let next = 0; // the step the next free tap plays
   let session = 0; // taps since the count was cleared
   let recent = []; // times of the last few taps
+  let take = null; // the one being recorded
+  let result = null; // the one just finished, with when it ended and whether it is a new best
+  let playback = null;
+  const latest = {}; // this visit's last take of each melody
   let watching = 0;
   let saving = 0;
 
   // What the display is showing about the last tap.
-  const view = { index: -1, note: "--", level: 0, offset: null, before: null };
+  const view = { index: -1, note: "--", level: 0, offset: null, before: null, evenness: null, left: 0, notice: "" };
 
   // ---- The display. Everything on it is written here, and only when it changes.
 
@@ -54,6 +72,7 @@
   }
 
   const ticks = fill($("needle"), 2 * NEEDLE_REACH + 1);
+  const bars = fill($("graph"), GRAPH_COLUMNS);
   const layers = [...$("layers").children];
   const [ghost, digits] = $("readout").children;
   let columns = [];
@@ -76,6 +95,10 @@
     return pad;
   });
 
+  /** The mode under the playback, if there is one. */
+  const settled = () => (playback ? playback.back : mode);
+  const takeToPlay = () => latest[melody.id] || store.data.best[melody.id];
+
   /** Taps a second over the last few taps. */
   function speed() {
     const span = recent[recent.length - 1] - recent[0];
@@ -84,19 +107,40 @@
 
   function paint() {
     const best = store.data.best[melody.id];
-    write(ghost, "0".repeat(Math.max(0, 5 - String(session).length)));
-    write(digits, String(session));
+    set($("lcd"), "data-mode", mode);
+    paintReadout();
     write($("best-readout"), best ? `${best.grade} ${best.evenness.toFixed(1)}` : "--");
-    write($("tps-readout"), speed().toFixed(1));
+    write($("tps-readout"), (mode === "result" ? result.tps : speed()).toFixed(1));
     write($("note-readout"), view.note);
     write($("melody-title"), `${melody.code} · ${melody.title}`.toUpperCase());
     write($("melody-subtitle"), ` · ${melody.subtitle}`.toUpperCase());
-    write($("total-readout"), `TOTAL ${store.data.total.toLocaleString("en-US")}`);
+    write($("total-readout"), mode === "recording" || mode === "playing"
+      ? `LEFT ${view.left}`
+      : `TOTAL ${store.data.total.toLocaleString("en-US")}`);
+    set($("btn-rec"), "aria-pressed", settled() !== "free");
+    set($("btn-play"), "aria-pressed", mode === "playing");
+    set($("btn-play"), "aria-disabled", !takeToPlay());
     set($("btn-sound"), "aria-pressed", audio.enabled);
     layers.forEach((layer, i) => layer.classList.toggle("is-on", i < view.level));
     paintNeedle();
     paintStrip();
     paintPads();
+  }
+
+  function paintReadout() {
+    const evenness = view.evenness === null ? "" : view.evenness.toFixed(1);
+    const [label, value, cells] = {
+      free: ["TACKS", String(session), 5],
+      armed: ["TAP TO START", "READY", 0],
+      recording: ["EVENNESS", evenness, 5],
+      playing: ["PLAYBACK", evenness, 5],
+      result: ["GRADE", result ? result.grade : "", 0],
+    }[mode];
+    write($("readout-label"), view.notice || label);
+    write(ghost, "0".repeat(Math.max(0, cells - value.length)));
+    write(digits, value);
+    $("new-best").hidden = !(mode === "result" && result.isBest);
+    if (mode === "result") write($("even-readout"), result.evenness.toFixed(1));
   }
 
   function paintNeedle() {
@@ -132,6 +176,18 @@
     });
   }
 
+  /** The furthest miss in each stretch of a take: late goes up, early goes down. */
+  function paintGraph({ offsets }) {
+    bars.forEach((bar, i) => {
+      const from = Math.floor((i * offsets.length) / bars.length);
+      const to = Math.floor(((i + 1) * offsets.length) / bars.length);
+      const worst = offsets.slice(from, to).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0);
+      bar.style.setProperty("--size", Math.min(1, Math.abs(worst) / GRAPH_REACH));
+      bar.classList.toggle("is-late", worst > groove.RULES.freeError);
+      bar.classList.toggle("is-early", worst < -groove.RULES.freeError);
+    });
+  }
+
   function paintPads() {
     melodies.forEach((tune, i) => {
       const best = store.data.best[tune.id];
@@ -150,6 +206,17 @@
     blink.timer = setTimeout(() => led.classList.remove("is-lit"), 95);
   }
 
+  /** A few words above the big readout, for a moment. */
+  function notice(text) {
+    view.notice = text;
+    paint();
+    clearTimeout(notice.timer);
+    notice.timer = setTimeout(() => {
+      view.notice = "";
+      paint();
+    }, 2000);
+  }
+
   /** For screen readers. Tapping itself is never announced. */
   function say(text) {
     const status = $("status");
@@ -159,31 +226,52 @@
   // ---- Playing
 
   function tack(time) {
-    const beat = tracker.tap(time);
-    const index = next;
-    next = (index + 1) % melody.steps.length;
-    audio.strike(melody, index, beat);
+    if (mode === "playing") {
+      stopPlayback();
+      audio.tick();
+      return;
+    }
+    if (mode === "result" && time - result.ended < HANDS_KEEP_GOING) {
+      audio.tick();
+      return;
+    }
+    if (mode === "armed" || mode === "result") {
+      mode = "recording";
+      take = groove.createTake(melody.steps.length);
+      view.offset = null;
+    }
 
+    const beat = mode === "recording" ? take.tap(time) : { ...tracker.tap(time), index: next };
+    audio.strike(melody, beat.index, beat);
+    next = (beat.index + 1) % melody.steps.length;
     session += 1;
     store.data.total += 1;
-    if (session % CHIME_EVERY === 0) audio.chime(melody);
+    if (mode === "free" && session % CHIME_EVERY === 0) audio.chime(melody);
+
     recent = beat.verdict === "start" ? [time] : [...recent.slice(-8), time];
-    show(index, beat);
-    blink();
+    show(beat, mode === "recording" ? take.evenness : null);
+    if (beat.done) {
+      finish(time);
+      return;
+    }
+    if (!watching) watching = setInterval(watch, 100);
     paint();
     saveSoon();
-    if (!watching) watching = setInterval(watch, 100);
   }
 
-  function show(index, beat) {
-    view.index = index;
-    view.note = melody.steps[index].label;
+  function show(beat, evenness) {
+    view.index = beat.index;
+    view.note = (melody.steps[beat.index] || melody.ending).label;
     view.level = beat.level;
     view.before = view.offset;
     view.offset = beat.offset;
+    view.left = beat.left;
+    view.evenness = evenness;
+    view.notice = "";
+    blink();
   }
 
-  /** The beat is over. The melody stays where it is. */
+  /** The beat is over. */
   function pause() {
     clearInterval(watching);
     watching = 0;
@@ -194,19 +282,37 @@
     paint();
   }
 
+  /** Runs between taps, to notice that they have stopped. */
   function watch() {
-    if (!tracker.idle(performance.now())) return;
-    audio.rest();
+    const now = performance.now();
+    if (mode === "recording" && take.stalled(now)) {
+      audio.rest();
+      rewind();
+      notice("TAKE DROPPED");
+      say("Take dropped. Ready again.");
+    } else if (tracker.idle(now)) {
+      audio.rest();
+      pause();
+    }
+  }
+
+  /** Back to the top of the melody. A take in progress is dropped, but REC stays on. */
+  function rewind() {
+    mode = settled() === "free" ? "free" : "armed";
+    endPlayback();
+    next = 0;
+    take = null;
+    view.index = -1;
+    view.note = "--";
+    view.evenness = null;
+    view.notice = "";
     pause();
   }
 
   function restart() {
-    next = 0;
-    view.index = -1;
-    view.note = "--";
     audio.hush();
     audio.tick();
-    pause();
+    rewind();
   }
 
   function choose(tune) {
@@ -235,6 +341,119 @@
     saveSoon();
   }
 
+  // ---- Takes
+
+  function toggleRecord() {
+    const on = settled() === "free";
+    restart();
+    mode = on ? "armed" : "free";
+    paint();
+    say(on ? "Ready. Your first tap starts the take." : "Recording off");
+  }
+
+  function finish(time) {
+    result = { ...take.result(), ended: time };
+    result.isBest = store.addTake(melody.id, result);
+    latest[melody.id] = result;
+    clearInterval(watching);
+    watching = 0;
+    mode = "result";
+    paintGraph(result);
+    if (result.isBest) audio.chime(melody, audio.now + 0.6);
+    save();
+    say(`Grade ${result.grade}. Evenness ${result.evenness}, ${result.tps.toFixed(1)} taps a second.${result.isBest ? " New best." : ""}`);
+  }
+
+  function togglePlayback() {
+    if (mode === "playing") {
+      stopPlayback();
+      return;
+    }
+    const recorded = takeToPlay();
+    if (recorded) {
+      say(recorded === latest[melody.id] ? "Playing your last take" : "Playing your best take");
+      startPlayback(recorded.taps);
+    } else {
+      notice("NO TAKE YET");
+      say("No take to play yet. Record one first.");
+    }
+  }
+
+  async function startPlayback(taps) {
+    const back = mode === "result" ? "result" : mode === "free" ? "free" : "armed";
+    restart();
+    const mine = (playback = { back, timers: new Set() });
+    mode = "playing";
+    view.left = taps.length;
+    paint();
+    await audio.ready();
+    if (playback !== mine) return; // stopped meanwhile
+
+    const at = (time, action) => {
+      const timer = setTimeout(() => {
+        mine.timers.delete(timer);
+        action();
+      }, time - performance.now());
+      mine.timers.add(timer);
+    };
+
+    // The take is judged again as it goes by, which gives back the band and the needle.
+    const again = groove.createTake(taps.length - 1);
+    const start = performance.now() + 2 * AHEAD;
+    let toSound = null; // from the page's clock to the sound card's, measured once so it cannot jitter
+    let i = 0;
+
+    function feed() {
+      const now = performance.now();
+      if (toSound === null && audio.running) toSound = audio.now - now / 1000;
+      const soundAt = (time) => (toSound === null ? undefined : time / 1000 + toSound);
+      for (; i < taps.length && start + taps[i] <= now + 2 * AHEAD; i++) {
+        const time = start + taps[i];
+        const beat = again.tap(taps[i]);
+        const { evenness } = again;
+        const held = Math.min(90, (i + 1 < taps.length ? taps[i + 1] - taps[i] : Infinity) / 2);
+        audio.strike(melody, i, { ...beat, at: soundAt(time) });
+        audio.keyUp(soundAt(time + held));
+        at(time, () => {
+          key.classList.add("is-pressed");
+          recent = beat.verdict === "start" ? [time] : [...recent.slice(-8), time];
+          show(beat, evenness);
+          paint();
+        });
+        at(time + held, () => key.classList.remove("is-pressed"));
+      }
+      if (i < taps.length) at(now + AHEAD, feed);
+      else at(start + taps[taps.length - 1] + LAST_CHORD, () => leavePlayback());
+    }
+    feed();
+  }
+
+  /** Forgets everything still planned. */
+  function endPlayback() {
+    if (!playback) return;
+    playback.timers.forEach(clearTimeout);
+    playback = null;
+    key.classList.remove("is-pressed");
+  }
+
+  /** Back to what was on before. */
+  function leavePlayback() {
+    const { back } = playback;
+    rewind();
+    mode = back;
+    paint();
+  }
+
+  function stopPlayback() {
+    audio.hush();
+    leavePlayback();
+  }
+
+  function escape() {
+    if (mode === "playing") stopPlayback();
+    else if (mode !== "free") toggleRecord();
+  }
+
   // ---- Saving, once the player pauses or leaves
 
   function save() {
@@ -257,8 +476,8 @@
   function press(by, time) {
     if (holding.has(by)) return;
     holding.add(by);
-    key.classList.add("is-pressed");
     tack(time);
+    key.classList.add("is-pressed");
   }
 
   function release(by) {
@@ -319,6 +538,8 @@
 
   // ---- Buttons and keys
 
+  $("btn-rec").addEventListener("click", toggleRecord);
+  $("btn-play").addEventListener("click", togglePlayback);
   $("btn-clear").addEventListener("click", clear);
   $("btn-sound").addEventListener("click", toggleSound);
 
@@ -341,11 +562,14 @@
   });
 
   const SHORTCUTS = {
+    r: toggleRecord,
+    p: togglePlayback,
     c: clear,
     m() {
       toggleSound();
       say(audio.enabled ? "Sound on" : "Sound off");
     },
+    escape,
   };
 
   function chooseByNumber(number) {
@@ -379,11 +603,19 @@
 
   // ---- Leaving
 
-  window.addEventListener("blur", releaseAll);
+  function drop() {
+    releaseAll();
+    if (mode !== "recording") return;
+    audio.rest();
+    rewind();
+  }
+
+  window.addEventListener("blur", drop);
   window.addEventListener("pagehide", () => saving && save());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) return;
-    releaseAll();
+    drop();
+    if (mode === "playing") stopPlayback();
     pause();
     audio.sleep();
     if (saving) save();

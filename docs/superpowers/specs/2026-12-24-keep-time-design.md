@@ -87,7 +87,8 @@ professional drummer, A for a practised player, B for a casual one, C for a begi
 mashing.
 
 **Hearing it back.** Playback presses the key by itself, with the recorded timing and the band as it
-was. It plays the last take of this visit, or else the saved best. Any tap or button stops it.
+was. It plays the last take of this visit, or else the saved best. A tap stops it, and so does any
+button but SND.
 
 **The marks.** Each melody button carries one mark, empty until graded. The five greens already used
 for milestones now mean D, C, B, A, S. The lifetime total stays; the 10/50/150/350/750 milestones go.

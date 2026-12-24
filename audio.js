@@ -328,7 +328,12 @@
       return this.ctx !== null && this.ctx.state === "running";
     }
 
-    // ---- What the game calls. `delay` is in seconds from now.
+    /** The sound card's own clock, in seconds. */
+    get now() {
+      return this.ctx ? this.ctx.currentTime : 0;
+    }
+
+    // ---- What the game calls. Sounds start at `at` on that clock, or right away.
 
     /** Works out a melody's sounds in the page's idle moments, so no tap has to wait. */
     async prepare(melody) {
@@ -348,8 +353,15 @@
       if (this.ctx && this.ctx.state !== "running") Promise.resolve(this.ctx.resume()).catch(() => {});
     }
 
+    /** Resolves once sound comes out, or soon enough if it never will. */
+    async ready() {
+      for (let i = 0; i < 20 && this.enabled && this.ctx && !this.running; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+    }
+
     /** One tap: the note at `index`, or the closing chord just past the end. */
-    strike(melody, index, { level = 0, period = null, delay = 0 } = {}) {
+    strike(melody, index, { level = 0, period = null, at = this.now } = {}) {
       if (!this.enabled || !this.ctx) return;
       if (!this.running) {
         // Notes placed on a stopped clock would all sound together once it starts.
@@ -357,7 +369,7 @@
         this.waiting = { play, until: performance.now() + WAIT_AT_MOST };
         return;
       }
-      const at = this.ctx.currentTime + delay;
+      at = Math.max(at, this.now);
       const beat = period ? period / 1000 : DEFAULT_BEAT;
       const closing = index >= melody.steps.length;
       const step = closing ? melody.ending : melody.steps[index];
@@ -366,7 +378,7 @@
         if (level < layer) return null;
         return step[name] || (joins(layer) && !closing ? underway(melody, index, name) : null);
       };
-      this.voices = this.voices.filter((voice) => voice.end > at);
+      this.voices = this.voices.filter((voice) => voice.end > this.now);
       this.openAir(at, beat);
 
       this.click("down", at, 1);
@@ -382,19 +394,18 @@
     }
 
     /** The key coming back up. */
-    keyUp(delay = 0) {
-      if (this.enabled && this.running) this.click("up", this.ctx.currentTime + delay, 1);
+    keyUp(at = this.now) {
+      if (this.enabled && this.running) this.click("up", at, 1);
     }
 
     /** A button. */
-    tick(delay = 0) {
-      if (this.enabled && this.running) this.click("down", this.ctx.currentTime + delay, 0.7);
+    tick(at = this.now) {
+      if (this.enabled && this.running) this.click("down", at, 0.7);
     }
 
     /** A run up the closing chord, for round numbers and new bests. */
-    chime(melody, delay = 0) {
+    chime(melody, at = this.now) {
       if (!this.enabled || !this.running) return;
-      const at = this.ctx.currentTime + delay;
       const notes = melody.ending.notes.slice(-3).map((note) => note.midi);
       const up = notes[2] + 12 <= 91 ? 12 : 0;
       this.openAir(at, DEFAULT_BEAT);
@@ -406,7 +417,7 @@
     /** The player has paused: held notes fade, plucked ones ring out. */
     rest() {
       this.level = 0;
-      if (this.ctx) for (const name of Object.keys(this.held)) this.letGo(name, this.ctx.currentTime, 0.5);
+      for (const name of Object.keys(this.held)) this.letGo(name, this.now, 0.5);
     }
 
     /** Stops everything, the room included. */
@@ -415,7 +426,7 @@
       this.waiting = null;
       this.held = {};
       if (!this.ctx) return;
-      const at = this.ctx.currentTime;
+      const at = this.now;
       for (const voice of this.voices) this.cut(voice, at, 0.04);
       this.voices = [];
       if (this.airless) return;
@@ -561,7 +572,10 @@
     // ---- Voices: one note each, with a fader of its own so it can be cut short
 
     voice(strip, { at, level = 1, pan = 0 }) {
-      const voice = { at, level, end: at, sources: [], fader: this.gain(level, this.panner(pan, this.strip(strip))) };
+      return this.join({ level, end: at, sources: [], fader: this.gain(level, this.panner(pan, this.strip(strip))) });
+    }
+
+    join(voice) {
       this.voices.push(voice);
       return voice;
     }
@@ -768,12 +782,15 @@
       if (!closing) this.held.harmony = voice;
     }
 
+    /** The key itself, straight to the speakers. */
     click(direction, at, level) {
+      const loud = level * about(0.1);
+      const voice = this.join({ level: loud, end: at, sources: [], fader: this.gain(loud, this.out) });
       const source = this.ctx.createBufferSource();
       source.buffer = this.sound(direction);
       source.playbackRate.value = about(0.05);
-      source.connect(this.gain(level * about(0.1), this.out));
-      source.start(at);
+      source.connect(voice.fader);
+      this.start(voice, source, at, at + source.buffer.duration * 1.1);
     }
   }
 
