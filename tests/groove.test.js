@@ -1,7 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { gradeFor, createTracker, createTake } = require("../groove.js");
+const { gradeFor, createTracker, createTake, judge } = require("../groove.js");
 const { even, person } = require("./tapper.js");
 
 const play = (tracker, taps) => taps.map((ms) => tracker.tap(ms));
@@ -173,6 +173,13 @@ test("a result keeps the timing, the band and the speed", () => {
   assert.deepEqual(result.levels, [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 2]);
   assert.deepEqual(result.offsets.slice(0, 3), [null, null, 0]);
   assert.equal(result.tps, 4);
+});
+
+test("judging the saved times again gives exactly the same take", () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { result } = takeOf(64, person(65, 233.3, 0.026, seed).map((ms) => ms + 5000.0333));
+    assert.deepEqual(judge(result.taps), result);
+  }
 });
 
 test("a break in the middle of a take is scored as a miss, not forgotten", () => {
