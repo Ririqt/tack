@@ -23,16 +23,8 @@
     return 12 * (Number(octave) + 1) + SEMITONES[letter] + shift;
   }
 
-  // Ways of finding a harmony note for each tap. `tune` is the pitch at every
-  // tap and `under` the chord and bass sounding there.
-
-  /** The nearest note of the chord at least a minor third below the tune. */
-  const chordToneBelow = (tune, under) => (i) => {
-    for (let gap = 3; gap <= 9; gap++) {
-      if (under[i].some((note) => (tune[i] - gap - note) % 12 === 0)) return tune[i] - gap;
-    }
-    return null;
-  };
+  // Harmony is either written out as long notes, or found from `tune`, the
+  // pitch at every tap, in one of these ways.
 
   /** The tune in another octave, folded back where that would be too high. */
   const octave = (shift) => (tune) => (i) =>
@@ -76,9 +68,9 @@
         "A3 C4 G4", "A3 C4 F4", "Bb3 D4 F4", "Bb3 C4 E4 G4",
         "Bb3 D4 F4", "A3 C4 E4 G4", "Bb3 D4 F4 G4", "Bb3 C4 F4 / Bb3 C4 E4",
       ],
-      harmony: chordToneBelow,
+      harmony: ["C5", "C5", "D5", "E5", "F5", "E5", "D5", "C5 E5"],
       drums: ["K...k...", "..s...s.", "HhhhHhhh"],
-      ending: { tune: "F4+A4+C5+F5", bass: "F2", chord: "A3 C4 F4", harmony: "A5", drums: "KH" },
+      ending: { tune: "F4+A4+C5+F5", bass: "F2", chord: "A3 C4 F4", harmony: "F5", drums: "KH" },
     },
     {
       id: "bach", name: "BACH", title: "PRELUDE IN C", subtitle: "BACH",
@@ -127,9 +119,9 @@
         "G3 Bb3 F4", "G3 Bb3 Eb4", "Ab3 C4 Eb4 G4", "Ab3 C4 D4 G4",
         "G3 Bb3 C4 Eb4", "G3 Bb3 D4 F4", "Ab3 C4 Eb4 G4", "Ab3 C4 D4 F4",
       ],
-      harmony: chordToneBelow,
+      harmony: ["G5", "Bb5", "C6", "D6", "Eb6", "D6", "C6", "Bb5"],
       drums: ["K.....k.k..k....", "....S...", "h.h.h.hh"],
-      ending: { tune: "Eb4+G4+Bb4+D5", bass: "Eb2", chord: "G3 Bb3 F4", harmony: "F5", drums: "KH" },
+      ending: { tune: "Eb4+G4+Bb4+D5", bass: "Eb2", chord: "G3 Bb3 F4", harmony: "G5", drums: "KH" },
     },
     {
       id: "pocket", name: "POCKET", title: "POCKET", subtitle: "C POP",
@@ -152,7 +144,7 @@
         "G3 C4 E4", "G3 B3 D4", "A3 C4 E4", "A3 C4 F4 / G3 B3 D4 F4",
         "A3 C4 F4", "G3 B3 D4", "G3 B3 E4", "A3 C4 E4 / G3 B3 D4 F4",
       ],
-      harmony: chordToneBelow,
+      harmony: ["G5", "G5", "A5", "A5 B5", "C6", "B5", "G5", "A5 B5"],
       drums: ["K.k.K.k.", "..S...S.", ".h.h.h.h"],
       ending: { tune: "C5+E5+G5", bass: "C2", chord: "G3 C4 E4", harmony: "C6", drums: "KSH" },
     },
@@ -306,15 +298,7 @@
     if (Array.isArray(song.harmony)) {
       lay("harmony", song.harmony, words, noteToMidi);
     } else {
-      const tune = steps.map((step) => step.notes[step.notes.length - 1].midi);
-      let chord = [];
-      let bass = [];
-      const under = steps.map((step) => {
-        if (step.chord) chord = step.chord.midi;
-        if (step.bass) bass = [step.bass.midi];
-        return chord.concat(bass);
-      });
-      const find = song.harmony(tune, under);
+      const find = song.harmony(steps.map((step) => step.notes[step.notes.length - 1].midi));
       steps.forEach((step, i) => {
         const midi = find(i);
         if (midi !== null) step.harmony = { midi, hold: 1 };
