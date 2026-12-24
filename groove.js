@@ -149,12 +149,17 @@
     };
   }
 
-  /** One time through a melody of `length` notes, plus the closing chord. */
+  /**
+   * One time through a melody of `length` notes, plus the closing chord.
+   * Taps are judged as they will be saved, counted from the first one in tenths
+   * of a millisecond, so that a saved take always earns the same grade.
+   */
   function createTake(length) {
     const tracker = createTracker();
     const total = length + 1;
     const beats = [];
     const times = [];
+    let first = null;
 
     const evenness = () => {
       const scores = beats.map((b) => b.score).filter((score) => score !== null);
@@ -164,29 +169,31 @@
     return {
       tap(ms) {
         if (times.length === total) return null;
-        let beat = tracker.tap(ms);
+        if (first === null) first = ms;
+        const time = round(ms - first, 1);
+        let beat = tracker.tap(time);
         // Stopping part-way is a miss. The tracker would let it pass as a fresh start.
         if (beat.verdict === "start" && times.length > 0) {
           beat = { ...beat, verdict: "wild", offset: 1, score: 0 };
         }
         beats.push(beat);
-        times.push(ms);
+        times.push(time);
         const left = total - times.length;
         return { ...beat, index: times.length - 1, left, done: left === 0 };
       },
       stalled(ms) {
         const running = times.length > 0 && times.length < total;
-        return running && ms - times[times.length - 1] > RULES.longestPause;
+        return running && ms - first - times[times.length - 1] > RULES.longestPause;
       },
       get evenness() { return evenness(); },
       result() {
         if (times.length < total) return null;
-        const seconds = (times[total - 1] - times[0]) / 1000;
+        const seconds = times[total - 1] / 1000;
         return {
           evenness: evenness(),
           grade: gradeFor(evenness()),
           tps: seconds > 0 ? round((total - 1) / seconds, 1) : 0,
-          taps: times.map((ms) => round(ms - times[0], 1)),
+          taps: times.slice(),
           levels: beats.map((b) => b.level),
           offsets: beats.map((b) => (b.offset === null ? null : round(b.offset, 3))),
         };
@@ -194,7 +201,14 @@
     };
   }
 
-  const groove = { RULES, LAYERS, gradeFor, createTracker, createTake };
+  /** The result of a finished take, from nothing but its tap times. */
+  function judge(taps) {
+    const take = createTake(taps.length - 1);
+    taps.forEach((ms) => take.tap(ms));
+    return take.result();
+  }
+
+  const groove = { RULES, LAYERS, gradeFor, createTracker, createTake, judge };
   root.Tack = Object.assign(root.Tack || {}, { groove });
   if (typeof module === "object" && module.exports) module.exports = groove;
 })(typeof window === "object" ? window : globalThis);
