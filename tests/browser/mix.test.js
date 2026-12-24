@@ -62,7 +62,7 @@ measured("each layer of the band can be heard joining", async () => {
 measured("every instrument plays in tune over its whole range", async () => {
   const off = await page.evaluate(async (ids) => {
     const measure = async (id, midi, i) => {
-      const [left, right] = await studio.render(0.5, (engine) => engine.strike(Tack.findMelody(id), i, { level: 0, period: 600, delay: 0.1 }));
+      const [left, right] = await studio.render(0.5, (engine) => engine.strike(Tack.findMelody(id), i, { level: 0, period: 600, at: 0.1 }));
       const mono = studio.slice(left.map((v, n) => v + right[n]), 0.11, 0.3);
       return [id, midi, studio.centsFrom(mono, 440 * 2 ** ((midi - 69) / 12))];
     };

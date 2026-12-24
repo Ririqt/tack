@@ -614,3 +614,8 @@ body {
     flex-wrap: wrap;
   }
 }
+
+.lcd-screen[data-mode="result"] .not-result,
+.lcd-screen:not([data-mode="result"]) .for-result {
+  display: none;
+}
