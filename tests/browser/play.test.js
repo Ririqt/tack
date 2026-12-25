@@ -243,6 +243,16 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await needle(page), null);
   });
 
+  play("every tap counts while the band comes in, whatever the melody", {}, async (page) => {
+    for (let number = 1; number <= 8; number++) {
+      await page.keyboard.press(String(number));
+      await page.keyboard.press("c");
+      await tap(page, 32, 200);
+      assert.equal(await tacks(page), 32, await chosen(page));
+      assert.equal(await bandSize(page), 4, await chosen(page));
+    }
+  });
+
   play("the needle shows early and late, not good and bad", {}, async (page) => {
     await tap(page, 5, 250);
     assert.equal(await needle(page), 0);

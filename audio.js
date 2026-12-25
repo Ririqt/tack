@@ -767,9 +767,9 @@
 
     playHarmony(melody, note, { at, beat, closing }) {
       if (!note) return;
-      if (note.hold === 1) {
-        const level = MIX[melody.voice].second * about(0.08);
-        this.play(melody.voice, note.midi, { at, beat, level, touch: 0.85, pan: -0.4 });
+      const { second } = MIX[melody.voice];
+      if (second && !closing) {
+        this.play(melody.voice, note.midi, { at, beat, level: second * about(0.08), touch: 0.85, pan: -0.4 });
         return;
       }
       this.letGo("harmony", at, 0.2);
