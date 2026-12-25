@@ -43,7 +43,7 @@
             <div class="graph" id="graph"></div>
             <span class="lcd-label">EARLY</span>
           </div>
-          <ul class="layers" id="layers" aria-hidden="true">
+          <ul class="layers not-result" id="layers" aria-hidden="true">
             <li>BASS</li>
             <li>DRUMS</li>
             <li>CHORDS</li>
@@ -59,10 +59,18 @@
 
       <div class="panel">
         <div class="switches" role="group" aria-label="Controls">
-          <button type="button" class="switch" id="btn-rec" aria-label="REC: record a take" title="Record (R)">REC</button>
-          <button type="button" class="switch" id="btn-play" aria-label="PLAY: hear your take" title="Play back (P)">PLAY</button>
-          <button type="button" class="switch" id="btn-clear" aria-label="CLR: clear the count and start the melody again" title="Clear (C)">CLR</button>
-          <button type="button" class="switch" id="btn-sound" aria-label="SND: sound" title="Sound (M)">SND</button>
+          <button type="button" class="switch" id="btn-rec" aria-label="REC: record a take" aria-keyshortcuts="R" title="Record (R)">
+            <span class="lamp"></span><span class="switch-name">REC</span><kbd class="shortcut">R</kbd>
+          </button>
+          <button type="button" class="switch" id="btn-play" aria-label="PLAY: hear your take" aria-keyshortcuts="P" title="Play back (P)">
+            <span class="lamp is-triangle"></span><span class="switch-name">PLAY</span><kbd class="shortcut">P</kbd>
+          </button>
+          <button type="button" class="switch" id="btn-clear" aria-label="CLR: clear the count and start the melody again" aria-keyshortcuts="C" title="Clear (C)">
+            <span class="switch-name">CLR</span><kbd class="shortcut">C</kbd>
+          </button>
+          <button type="button" class="switch" id="btn-sound" aria-label="SND: sound" aria-keyshortcuts="M" title="Sound (M)">
+            <span class="lamp"></span><span class="switch-name">SND</span><kbd class="shortcut">M</kbd>
+          </button>
         </div>
         <!-- One button per melody, made by app.js -->
         <div class="pads" id="pads" role="radiogroup" aria-label="Melody"></div>
@@ -71,7 +79,7 @@
       <div class="key-well">
         <button type="button" class="space-keycap" id="space-keycap" aria-label="Tack: play the next note">
           <span class="keycap-top">
-            <span class="keycap-legend">SPACE</span>
+            <span class="keycap-legend is-key-name">SPACE</span>
             <span class="keycap-homing" aria-hidden="true"></span>
             <span class="keycap-legend">TACK</span>
           </span>

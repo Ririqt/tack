@@ -24,15 +24,17 @@ try {
   // Reported through `missing`.
 }
 
-/** Runs in the page before the game does: keeps a list of every sound that is started. */
-function listen() {
+/** Runs in the page before the game does: keeps a list of every sound that is
+    started. `unplug` them when a test plays minutes of music in one second. */
+function listen(unplug) {
   window.sounds = [];
   for (const { prototype } of [AudioBufferSourceNode, OscillatorNode]) {
     const { start } = prototype;
     prototype.start = function (when = 0, ...rest) {
       const { currentTime, state } = this.context;
       window.sounds.push({ when, currentTime, state, length: this.buffer ? this.buffer.duration : null });
-      return start.call(this, when, ...rest);
+      start.call(this, when, ...rest);
+      if (unplug) this.disconnect();
     };
   }
 }
@@ -82,7 +84,7 @@ async function launch() {
     async game({ clock = false, setup, address = url, ...options } = {}) {
       const visit = await page(options);
       if (setup) await visit.addInitScript(setup);
-      else await visit.addInitScript(listen);
+      else await visit.addInitScript(listen, clock);
       if (clock) await visit.clock.install({ time: 0 });
       await visit.goto(address);
       if (clock) await visit.clock.pauseAt(1000);

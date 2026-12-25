@@ -1,35 +1,196 @@
+/* TACK-01 the case
+ * One device in three shapes: upright on a desk, filling a phone, and opened
+ * out sideways where there is little height. At night the case turns charcoal
+ * and the display lights up.
+ */
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-mono-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/fonts/ibm-plex-mono-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  font-weight: 700;
+  font-display: swap;
+  src: url("assets/fonts/space-grotesk-700.woff2") format("woff2");
+}
+
+/* ---- Colours */
+
 :root {
-  --desk-bg: #e8e2d7;
-  --chassis-top: #f7f4ed;
-  --chassis-base: #ece6da;
-  --chassis-edge: #d3cbbd;
-  --ink-primary: #1f1d1a;
-  --ink-muted: #766f65;
-  --ink-faint: #a1998d;
+  color-scheme: light;
 
-  --lcd-bezel: #cfc8ba;
-  --lcd-bg: #cdd3c0;
-  --lcd-bg-deep: #c2c9b4;
+  --desk: #e8e2d7;
+  --desk-light: rgba(255, 255, 255, 0.45);
+
+  --case-top: #f7f4ed;
+  --case-base: #ece6da;
+  --case-edge: #d3cbbd;
+  --case-shine: rgba(255, 255, 255, 0.9);
+  --case-lip: rgba(145, 136, 121, 0.25);
+  --case-far-shadow: rgba(38, 32, 24, 0.28);
+  --case-near-shadow: rgba(38, 32, 24, 0.12);
+  --ink: #1f1d1a;
+  --ink-soft: #625b51;
+  --hole: rgba(31, 29, 26, 0.42);
+
+  --recess: #cfc8ba;
+  --recess-shadow: rgba(31, 29, 26, 0.18);
+  --recess-shine: rgba(255, 255, 255, 0.75);
+
+  --lcd-top: #cdd3c0;
+  --lcd-base: #c2c9b4;
   --lcd-ink: #1f261b;
-  --lcd-ghost: rgba(31, 38, 27, 0.14);
+  --lcd-soft: #434c3b;
+  --lcd-mid: rgba(31, 38, 27, 0.48);
+  --lcd-dim: rgba(31, 38, 27, 0.24);
+  --lcd-ghost: rgba(31, 38, 27, 0.12);
+  --lcd-track: rgba(31, 38, 27, 0.06);
 
-  --accent-vermilion: #d94e28;
-  --accent-vermilion-glow: rgba(217, 78, 40, 0.35);
+  --button: #f3eee4;
+  --button-hover: #f9f6ef;
+  --button-edge: #cfc8ba;
+  --button-side: #cbc3b5;
+  --button-shine: rgba(255, 255, 255, 0.85);
+  --chosen: #23201c;
+  --chosen-edge: #181613;
+  --chosen-side: #141210;
+  --chosen-shine: rgba(255, 255, 255, 0.12);
+  --chosen-ink: #f7f3eb;
+  --chosen-number: #ee6b43;
 
-  --key-well: #cdc5b7;
-  --key-top: #fefcf8;
+  --accent: #d94e28;
+  --accent-glow: rgba(217, 78, 40, 0.45);
+  --lamp-off: #b3aa9b;
+
+  --well: #cdc5b7;
+  --well-shadow: rgba(31, 29, 26, 0.22);
   --key-skirt: #d8d1c4;
-  --key-border: #c5bdb0;
+  --key-edge: #c5bdb0;
+  --key-side: #bab1a2;
+  --key-light: #fffefb;
+  --key-mid: #f6f2e9;
+  --key-dark: #eee8dc;
+  --key-shine: rgba(255, 255, 255, 0.92);
+  --key-lip: rgba(173, 164, 149, 0.28);
+  --key-shadow: rgba(31, 29, 26, 0.2);
+  --key-ink: #625b51;
 
-  --mark-0: #d6d0c3;
-  --mark-1: #9be9a8;
-  --mark-2: #40c463;
-  --mark-3: #30a14e;
-  --mark-4: #216e39;
-  --mark-5: #175229;
+  /* One mark per melody. Darker is better by day, brighter is better by night,
+     and the chosen button is a piece of the other one. */
+  --mark-none: #d6d0c3;
+  --mark-d: #9be9a8;
+  --mark-c: #40c463;
+  --mark-b: #30a14e;
+  --mark-a: #216e39;
+  --mark-s: #175229;
+  --chosen-mark-none: #3b362f;
+  --chosen-mark-d: #23633a;
+  --chosen-mark-c: #2b8a48;
+  --chosen-mark-b: #3fb462;
+  --chosen-mark-a: #6fdc88;
+  --chosen-mark-s: #b9f8c4;
 
-  --font-ui: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ui: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --desk: #171513;
+    --desk-light: rgba(255, 236, 205, 0.05);
+
+    --case-top: #393531;
+    --case-base: #2c2926;
+    --case-edge: #0f0e0c;
+    --case-shine: rgba(255, 255, 255, 0.1);
+    --case-lip: rgba(0, 0, 0, 0.4);
+    --case-far-shadow: rgba(0, 0, 0, 0.7);
+    --case-near-shadow: rgba(0, 0, 0, 0.45);
+    --ink: #efe8dc;
+    --ink-soft: #b9b0a1;
+    --hole: rgba(0, 0, 0, 0.5);
+
+    --recess: #1b1917;
+    --recess-shadow: rgba(0, 0, 0, 0.6);
+    --recess-shine: rgba(255, 255, 255, 0.07);
+
+    --lcd-top: #a9b398;
+    --lcd-base: #99a487;
+    --lcd-ink: #12180f;
+    --lcd-soft: #2a3225;
+    --lcd-mid: rgba(18, 24, 15, 0.5);
+    --lcd-dim: rgba(18, 24, 15, 0.26);
+    --lcd-ghost: rgba(18, 24, 15, 0.12);
+    --lcd-track: rgba(18, 24, 15, 0.07);
+
+    --button: #433e39;
+    --button-hover: #4c4741;
+    --button-edge: #1f1c1a;
+    --button-side: #1b1917;
+    --button-shine: rgba(255, 255, 255, 0.09);
+    --chosen: #ece5d8;
+    --chosen-edge: #f6f1e7;
+    --chosen-side: #a79f92;
+    --chosen-shine: rgba(255, 255, 255, 0.8);
+    --chosen-ink: #1f1d1a;
+    --chosen-number: #ad3814;
+
+    --lamp-off: #26231f;
+
+    --well: #1b1917;
+    --well-shadow: rgba(0, 0, 0, 0.6);
+    --key-skirt: #38332f;
+    --key-edge: #14120f;
+    --key-side: #100f0d;
+    --key-light: #655f57;
+    --key-mid: #524c46;
+    --key-dark: #46413b;
+    --key-shine: rgba(255, 255, 255, 0.14);
+    --key-lip: rgba(0, 0, 0, 0.28);
+    --key-shadow: rgba(0, 0, 0, 0.5);
+    --key-ink: #dcd3c5;
+
+    --mark-none: #2b2825;
+    --mark-d: #2f7a48;
+    --mark-c: #34a058;
+    --mark-b: #4bc26c;
+    --mark-a: #7ce394;
+    --mark-s: #c4fbcd;
+    --chosen-mark-none: #c9c1b2;
+    --chosen-mark-d: #86d996;
+    --chosen-mark-c: #40c463;
+    --chosen-mark-b: #30a14e;
+    --chosen-mark-a: #216e39;
+    --chosen-mark-s: #14491f;
+  }
+}
+
+/* ---- The desk and the case, upright */
+
+:root {
+  --desk-edge: clamp(8px, 2.6vh, 24px);
+  --gap: clamp(10px, 2.2vh, 18px);
+  --digits: 54px;
+  --ruler: 14px;
+  --strip: 44px;
+  --lcd-gap: 12px;
+  --lcd-room: 15px 18px 13px;
+  --row: 52px;
+  --row-gap: 8px;
+  --key: clamp(84px, 14vh, 116px);
 }
 
 *,
@@ -38,23 +199,30 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
 }
 
 body {
-  font-family: var(--font-ui);
-  color: var(--ink-primary);
-  background-color: var(--desk-bg);
+  font-family: var(--ui);
+  color: var(--ink);
+  background-color: var(--desk);
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.45) 0%, rgba(232, 226, 215, 0) 68%),
+    radial-gradient(circle at 50% 0%, var(--desk-light) 0%, transparent 68%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
   -webkit-font-smoothing: antialiased;
-  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-touch-callout: none;
   -webkit-user-select: none;
+  user-select: none;
   touch-action: manipulation;
 }
 
@@ -64,57 +232,49 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 16px;
+  padding:
+    max(var(--desk-edge), env(safe-area-inset-top))
+    max(var(--desk-edge), env(safe-area-inset-right))
+    max(var(--desk-edge), env(safe-area-inset-bottom))
+    max(var(--desk-edge), env(safe-area-inset-left));
 }
 
-/* Main tactile instrument chassis */
 .chassis {
   width: 100%;
   max-width: 520px;
-  background: linear-gradient(180deg, var(--chassis-top) 0%, var(--chassis-base) 100%);
-  border: 1px solid var(--chassis-edge);
-  border-radius: 22px;
-  padding: 22px 22px 18px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -2px 0 rgba(145, 136, 121, 0.25),
-    0 28px 54px -22px rgba(38, 32, 24, 0.28),
-    0 6px 14px -4px rgba(38, 32, 24, 0.12);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--gap);
+  padding: var(--gap) 22px;
+  background: linear-gradient(180deg, var(--case-top), var(--case-base));
+  border: 1px solid var(--case-edge);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 var(--case-shine),
+    inset 0 -2px 0 var(--case-lip),
+    0 28px 54px -22px var(--case-far-shadow),
+    0 6px 14px -4px var(--case-near-shadow);
 }
 
-/* Top faceplate */
-.faceplate-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.brand {
+.faceplate {
   display: flex;
   align-items: center;
   gap: 9px;
+  height: 20px;
 }
 
 .power-led {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: var(--accent-vermilion);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.45),
-    0 0 0 2px rgba(217, 78, 40, 0.14);
+  background: var(--accent);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
   transition: transform 80ms ease, box-shadow 120ms ease;
 }
 
 .power-led.is-lit {
   transform: scale(1.22);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.65),
-    0 0 10px 2px var(--accent-vermilion-glow);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.65), 0 0 10px 2px var(--accent-glow);
 }
 
 .brand-title {
@@ -126,496 +286,727 @@ body {
 }
 
 .brand-model {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-muted);
+  font: 500 11px/1 var(--mono);
   letter-spacing: 0.06em;
-  padding-top: 1px;
+  color: var(--ink-soft);
 }
 
-.utility-switches {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.speaker {
+  margin-left: auto;
+  width: 77px;
+  height: 14px;
+  background: radial-gradient(circle at 50% 50%, var(--hole) 1.25px, transparent 1.75px) 0 0 / 7px 7px;
 }
 
-.mini-switch {
-  appearance: none;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--ink-muted);
-  background: #f2ede3;
-  border: 1px solid #cfc8ba;
-  border-radius: 8px;
-  padding: 6px 10px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 2px 0 #c9c1b3;
-  transition: transform 60ms ease, box-shadow 60ms ease, color 120ms ease;
-}
+/* ---- The display */
 
-.mini-switch:hover {
-  color: var(--ink-primary);
-}
-
-.mini-switch:active {
-  transform: translateY(2px);
-  box-shadow: inset 0 1px 2px rgba(31, 29, 26, 0.12);
-}
-
-.mini-switch:focus-visible,
-.bank-btn:focus-visible,
-.space-keycap:focus-visible {
-  outline: 2px solid var(--accent-vermilion);
-  outline-offset: 2px;
-}
-
-.mini-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #b7afa2;
-  transition: background-color 120ms ease;
-}
-
-.mini-switch.is-active {
-  color: var(--ink-primary);
-}
-
-.mini-switch.is-active .mini-dot {
-  background: var(--accent-vermilion);
-  box-shadow: 0 0 6px rgba(217, 78, 40, 0.45);
-}
-
-/* Recessed LCD display */
 .lcd-bezel {
-  background: var(--lcd-bezel);
-  border-radius: 14px;
+  display: flex;
   padding: 6px;
-  box-shadow:
-    inset 0 2px 5px rgba(31, 29, 26, 0.18),
-    0 1px 0 rgba(255, 255, 255, 0.75);
+  background: var(--recess);
+  border-radius: 14px;
+  box-shadow: inset 0 2px 5px var(--recess-shadow), 0 1px 0 var(--recess-shine);
 }
 
 .lcd-screen {
-  background: linear-gradient(180deg, var(--lcd-bg) 0%, var(--lcd-bg-deep) 100%);
-  border: 1px solid rgba(31, 38, 27, 0.16);
-  border-radius: 9px;
-  padding: 16px 18px 13px;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template: auto var(--ruler) minmax(var(--strip), 1fr) 18px 12px / minmax(0, 1fr);
+  gap: var(--lcd-gap);
+  padding: var(--lcd-room);
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.09em;
   color: var(--lcd-ink);
-  font-family: var(--font-mono);
-  box-shadow: inset 0 2px 8px rgba(31, 38, 27, 0.12);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  background: linear-gradient(180deg, var(--lcd-top), var(--lcd-base));
+  border: 1px solid var(--lcd-ghost);
+  border-radius: 9px;
+  box-shadow: inset 0 2px 8px var(--lcd-ghost);
 }
 
-.lcd-top-row {
+.lcd-screen:not([data-mode="result"]) .for-result,
+.lcd-screen[data-mode="result"] .not-result {
+  display: none;
+}
+
+.lcd-label {
+  color: var(--lcd-soft);
+}
+
+.lcd-top {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
 }
 
-.counter-block {
+.counter .lcd-label {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  height: 14px;
+  white-space: nowrap;
 }
 
-.lcd-label {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  opacity: 0.62;
-  line-height: 1;
+.lcd-tag {
+  padding: 2px 5px 1px 6px;
+  color: var(--lcd-top);
+  background: var(--lcd-ink);
+  border-radius: 2px;
+  animation: blink 420ms steps(1) 3;
 }
 
-.counter-readout {
-  font-size: clamp(40px, 10vw, 54px);
-  font-weight: 600;
-  line-height: 0.96;
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.readout {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--digits);
+  line-height: 0.9;
   letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  transition: transform 70ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  transform-origin: left bottom;
+  white-space: nowrap;
 }
 
-.counter-readout.is-bumped {
-  transform: scale(1.03);
-}
-
-.digits-ghost {
+.ghost {
   color: var(--lcd-ghost);
 }
 
-.digits-live {
-  color: var(--lcd-ink);
-}
-
-.telemetry-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 104px;
-}
-
-.telemetry-item {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid rgba(31, 38, 27, 0.12);
-  padding-bottom: 3px;
-}
-
-.telemetry-item:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.telemetry-val {
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.lcd-divider {
-  height: 1px;
-  background: rgba(31, 38, 27, 0.15);
-}
-
-/* 16-step pitch sequencer inside LCD */
-.sequencer-strip {
+/* Three rows, whichever they are, level with the label and the digits beside them. */
+.telemetry {
+  align-self: stretch;
   display: grid;
-  grid-template-columns: repeat(16, 1fr);
-  gap: 4px;
-  height: 44px;
-  align-items: end;
+  grid-auto-rows: 1fr;
+  min-width: 112px;
+  margin: -5px 0 -3px;
+  background:
+    linear-gradient(var(--lcd-dim) 0 0) 0 calc(100% / 3) / 100% 1px no-repeat,
+    linear-gradient(var(--lcd-dim) 0 0) 0 calc(200% / 3) / 100% 1px no-repeat;
 }
 
-.seq-col {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 3px;
-}
-
-.seq-bar-track {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  background: rgba(31, 38, 27, 0.06);
-  border-radius: 2px;
-  padding: 2px;
-}
-
-.seq-bar {
-  width: 100%;
-  border-radius: 1px;
-  background: rgba(31, 38, 27, 0.22);
-  transition: background-color 110ms ease, transform 90ms ease;
-}
-
-.seq-col.is-played .seq-bar {
-  background: rgba(31, 38, 27, 0.45);
-}
-
-.seq-col.is-active .seq-bar {
-  background: var(--lcd-ink);
-  transform: scaleY(1.06);
-  transform-origin: bottom;
-}
-
-.seq-pip {
-  height: 3px;
-  border-radius: 1px;
-  background: rgba(31, 38, 27, 0.14);
-}
-
-.seq-col.is-downbeat .seq-pip {
-  background: rgba(31, 38, 27, 0.34);
-}
-
-.seq-col.is-active .seq-pip {
-  background: var(--lcd-ink);
-}
-
-.lcd-bottom-meta {
+.telemetry > div {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.09em;
-  opacity: 0.72;
+  gap: 10px;
 }
 
-/* Melody bank selector rail */
-.bank-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.telemetry dd {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
-.section-caption {
+/* How far from the beat the last tap fell. The taller ticks are close enough. */
+.timing {
   display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.needle {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--ink-muted);
-  padding: 0 2px;
 }
 
-.bank-rail {
+.needle i {
+  width: 2px;
+  height: 5px;
+  background: var(--lcd-dim);
+  border-radius: 1px;
+  transition: background-color 110ms ease;
+}
+
+.needle .is-tight {
+  height: 9px;
+}
+
+.needle .is-before {
+  width: 4px;
+  background: var(--lcd-mid);
+}
+
+.needle .is-now {
+  width: 4px;
+  height: 100%;
+  background: var(--lcd-ink);
+}
+
+/* One page of the melody. */
+.strip {
+  display: flex;
+  gap: 4px;
+}
+
+.strip i {
+  flex: 1;
+  position: relative;
+}
+
+.strip i::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 6px;
+  height: calc((100% - 6px) * var(--height));
+  background: var(--lcd-dim);
+  border-radius: 1px;
+  transition: background-color 110ms ease;
+}
+
+.strip i::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--lcd-ghost);
+  border-radius: 1px;
+}
+
+.strip .is-downbeat::after,
+.strip .is-played::before {
+  background: var(--lcd-mid);
+}
+
+.strip .is-active::before,
+.strip .is-active::after {
+  background: var(--lcd-ink);
+}
+
+/* The band. */
+.layers {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.bank-btn {
-  appearance: none;
-  background: #f3eee4;
-  border: 1px solid #cfc8ba;
-  border-radius: 10px;
-  padding: 10px 8px 9px;
+.layers li {
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.05em;
+  color: var(--lcd-soft);
+  background: var(--lcd-track);
+  border-radius: 2px;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.layers .is-on {
+  color: var(--lcd-top);
+  background: var(--lcd-ink);
+}
+
+/* A finished take: how far the taps strayed, from the first to the last. */
+.misses {
+  grid-row: 2 / span 3;
+  display: grid;
+  grid-template: 1fr 1fr / auto 1fr;
+  gap: 0 12px;
+}
+
+.misses .lcd-label:last-child {
+  align-self: end;
+}
+
+.graph {
+  grid-area: 1 / 2 / 3 / 3;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  gap: 2px;
+  background: linear-gradient(var(--lcd-dim), var(--lcd-dim)) 50% 50% / 100% 1px no-repeat;
+}
+
+.graph i {
+  flex: 1;
+  position: relative;
+}
+
+.graph i::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  height: 3px;
+  background: var(--lcd-mid);
+  border-radius: 1px;
+}
+
+.graph .is-late::before,
+.graph .is-early::before {
+  height: max(3px, 50% * var(--size));
+  background: var(--lcd-ink);
+}
+
+.graph .is-late::before {
+  inset: auto 0 50%;
+}
+
+.lcd-foot {
+  grid-row: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--lcd-soft);
+}
+
+#melody-readout {
+  margin: -3px 0;
+  padding: 3px 0; /* room for the dots of an Ü */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Every tap redraws these two. On layers of their own they leave the rest of
+   the page alone, which saves most of the painting. */
+.lcd-screen,
+.space-keycap {
+  will-change: transform;
+}
+
+/* ---- The buttons */
+
+.panel,
+.switches,
+.pads {
+  display: grid;
+  gap: var(--row-gap);
+}
+
+.switches,
+.pads {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.panel button {
+  appearance: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0 11px;
+  font: 700 12px/1 var(--ui);
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  background: var(--button);
+  border: 1px solid var(--button-edge);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 var(--button-shine), 0 3px 0 var(--button-side);
   cursor: pointer;
-  color: var(--ink-muted);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 3px 0 #cbc3b5;
   transition: transform 60ms ease, box-shadow 60ms ease, background-color 120ms ease, color 120ms ease;
 }
 
-.bank-btn:hover {
-  color: var(--ink-primary);
-  background: #f8f4ec;
-}
-
-.bank-btn:active {
+.panel button:active,
+.panel .pad[aria-checked="true"] {
   transform: translateY(2px);
-  box-shadow: inset 0 1px 2px rgba(31, 29, 26, 0.14);
 }
 
-.bank-btn.is-selected {
-  background: #23201c;
-  border-color: #181613;
-  color: #f7f3eb;
-  transform: translateY(2px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 1px 0 #141210;
+.panel button:active {
+  box-shadow: inset 0 1px 0 var(--button-shine), 0 1px 0 var(--button-side);
 }
 
-.bank-num {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  opacity: 0.65;
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
 }
 
-.bank-btn.is-selected .bank-num {
-  color: var(--accent-vermilion);
-  opacity: 1;
+.panel .switch[aria-pressed="true"] {
+  color: var(--ink);
 }
 
-.bank-name {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+.shortcut {
+  margin-left: auto;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0;
 }
 
-/* Sculpted mechanical spacebar keycap */
+.lamp {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lamp-off);
+  transition: background-color 120ms ease;
+}
+
+.lamp.is-triangle {
+  height: 9px;
+  border-radius: 0;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+[aria-disabled="true"] .lamp {
+  background: var(--lamp-off);
+}
+
+[aria-pressed="true"] .lamp {
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+
+/* Waiting for the first tap of a take. */
+.chassis:has([data-mode="armed"]) #btn-rec .lamp {
+  animation: blink 900ms steps(1) 8;
+}
+
+.pad {
+  display: grid;
+  grid-template: auto auto / 1fr auto;
+  align-content: center;
+  gap: 5px;
+  height: var(--row);
+  text-align: left;
+}
+
+.pad-number {
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.pad-mark {
+  grid-area: 1 / 2;
+  width: 11px;
+  height: 11px;
+  background: var(--mark-none);
+  border-radius: 2px;
+}
+
+.pad-name {
+  grid-area: 2 / 1 / auto / -1;
+  white-space: nowrap;
+}
+
+.pad[data-grade="D"] .pad-mark { background: var(--mark-d); }
+.pad[data-grade="C"] .pad-mark { background: var(--mark-c); }
+.pad[data-grade="B"] .pad-mark { background: var(--mark-b); }
+.pad[data-grade="A"] .pad-mark { background: var(--mark-a); }
+.pad[data-grade="S"] .pad-mark { background: var(--mark-s); }
+
+.panel .pad[aria-checked="true"] {
+  --mark-none: var(--chosen-mark-none);
+  --mark-d: var(--chosen-mark-d);
+  --mark-c: var(--chosen-mark-c);
+  --mark-b: var(--chosen-mark-b);
+  --mark-a: var(--chosen-mark-a);
+  --mark-s: var(--chosen-mark-s);
+  color: var(--chosen-ink);
+  background: var(--chosen);
+  border-color: var(--chosen-edge);
+  box-shadow: inset 0 1px 0 var(--chosen-shine), 0 1px 0 var(--chosen-side);
+}
+
+[aria-checked="true"] .pad-number {
+  color: var(--chosen-number);
+}
+
+@media (hover: hover) {
+  .panel button:hover {
+    color: var(--ink);
+    background: var(--button-hover);
+  }
+
+  .panel .pad[aria-checked="true"]:hover {
+    color: var(--chosen-ink);
+    background: var(--chosen);
+  }
+}
+
+/* ---- The key */
+
 .key-well {
-  background: var(--key-well);
+  display: flex;
+  padding: 10px 10px 17px;
+  background: var(--well);
   border-radius: 16px;
-  padding: 10px 10px 16px;
-  box-shadow:
-    inset 0 3px 8px rgba(31, 29, 26, 0.22),
-    0 1px 0 rgba(255, 255, 255, 0.82);
-  position: relative;
+  box-shadow: inset 0 3px 8px var(--well-shadow), 0 1px 0 var(--recess-shine);
 }
 
 .space-keycap {
   appearance: none;
-  width: 100%;
-  height: 110px;
-  border: 1px solid var(--key-border);
-  border-radius: 12px;
-  padding: 0;
-  cursor: pointer;
-  background: var(--key-skirt);
-  box-shadow:
-    0 7px 0 #bab1a2,
-    0 10px 16px rgba(31, 29, 26, 0.2);
-  transform: translateY(0);
-  transition: transform 42ms cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 42ms cubic-bezier(0.2, 0.9, 0.3, 1);
-  display: block;
+  flex: 1;
   position: relative;
+  min-height: var(--key);
+  margin: 0;
+  padding: 0;
+  background: var(--key-skirt);
+  border: 1px solid var(--key-edge);
+  border-radius: 12px;
+  box-shadow: 0 7px 0 var(--key-side), 0 10px 16px var(--key-shadow);
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 42ms cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 42ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
-.space-keycap:hover .keycap-top {
-  background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #f9f6ef 72%, #f1ece1 100%);
-}
-
-.space-keycap.is-pressed,
-.space-keycap:active {
+.space-keycap.is-pressed {
   transform: translateY(6px);
-  box-shadow:
-    0 1px 0 #bab1a2,
-    0 2px 4px rgba(31, 29, 26, 0.18);
+  box-shadow: 0 1px 0 var(--key-side), 0 2px 4px var(--key-shadow);
 }
 
 .keycap-top {
   position: absolute;
-  inset: 4px 5px 8px 5px;
-  border-radius: 9px;
-  background: radial-gradient(ellipse at 50% 35%, #fffefb 0%, #f6f2e9 74%, #eee8dc 100%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  box-shadow:
-    inset 0 -2px 4px rgba(173, 164, 149, 0.28),
-    inset 0 2px 3px rgba(255, 255, 255, 0.9);
+  inset: 4px 5px 8px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   padding: 14px 18px;
+  background: radial-gradient(ellipse at 50% 35%, var(--key-light) 0%, var(--key-mid) 74%, var(--key-dark) 100%);
+  border: 1px solid var(--key-shine);
+  border-radius: 9px;
+  box-shadow: inset 0 -2px 4px var(--key-lip), inset 0 2px 3px var(--key-shine);
 }
 
 .keycap-legend {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
+  font: 600 11px/1 var(--mono);
   letter-spacing: 0.14em;
-  color: var(--ink-muted);
+  color: var(--key-ink);
 }
 
 .keycap-homing {
   position: absolute;
   left: 50%;
   bottom: 18px;
-  transform: translateX(-50%);
   width: 34px;
   height: 3px;
+  margin-left: -17px;
+  background: var(--accent);
   border-radius: 99px;
-  background: var(--accent-vermilion);
-  opacity: 0.85;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
-  transition: opacity 80ms ease, transform 80ms ease;
 }
 
-.space-keycap.is-pressed .keycap-homing {
-  opacity: 1;
-  transform: translateX(-50%) scaleX(1.12);
-}
-
-.keycap-sub {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  color: var(--ink-faint);
-}
-
-/* Hardware footer */
 .faceplate-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 2px 0;
+  font: 500 11px/14px var(--mono);
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--ink-soft);
 }
 
-.footer-hint {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: var(--ink-muted);
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.mark-meter {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.mark-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  color: var(--ink-muted);
-}
-
-.mark-pips {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.mark-pip {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--mark-0);
-  box-shadow: inset 0 1px 2px rgba(31, 29, 26, 0.16);
-  transition: background-color 220ms ease, transform 180ms ease;
-}
-
-.mark-pip.level-1 { background: var(--mark-1); }
-.mark-pip.level-2 { background: var(--mark-2); }
-.mark-pip.level-3 { background: var(--mark-3); }
-.mark-pip.level-4 { background: var(--mark-4); }
-.mark-pip.level-5 { background: var(--mark-5); }
-
-.mark-pip.is-fresh {
-  transform: scale(1.22);
-}
+/* ---- A phone, upright: the device fills it, and the key gets most of what is left */
 
 @media (max-width: 480px) {
+  :root {
+    --desk-edge: 8px;
+    --gap: 12px;
+    --digits: clamp(40px, min(7.2vh, 13.5vw), 58px);
+    --strip: 28px;
+    --lcd-gap: 9px;
+    --lcd-room: 12px 12px 10px;
+    --row: 46px;
+    --row-gap: 7px;
+    --key: 72px;
+  }
+
+  .desk {
+    align-items: stretch;
+  }
+
   .chassis {
-    padding: 18px 16px 16px;
-    border-radius: 18px;
-    gap: 15px;
+    justify-content: space-between;
+    padding: 13px 12px 11px;
+    border-radius: 20px;
   }
 
-  .lcd-screen {
-    padding: 14px 14px 12px;
+  .lcd-bezel {
+    flex: 1 1 auto;
+    max-height: 260px;
+    padding: 5px;
   }
 
-  .telemetry-stack {
-    min-width: 88px;
+  .key-well {
+    flex: 3 1 auto;
+    max-height: 340px;
+    padding: 8px 8px 15px;
   }
 
-  .bank-rail {
-    grid-template-columns: repeat(2, 1fr);
+  .telemetry {
+    min-width: 104px;
   }
 
-  .space-keycap {
-    height: 98px;
+  .lcd-foot,
+  .layers li {
+    letter-spacing: 0.03em;
+  }
+
+  .panel button {
+    padding: 0 9px;
+    letter-spacing: 0.05em;
+  }
+}
+
+@media (max-width: 480px) and (max-height: 620px) {
+  :root {
+    --gap: 10px;
+    --row: 43px;
+    --row-gap: 6px;
   }
 
   .faceplate-footer {
-    flex-wrap: wrap;
+    display: none;
   }
 }
 
-.lcd-screen[data-mode="result"] .not-result,
-.lcd-screen:not([data-mode="result"]) .for-result {
-  display: none;
+/* ---- Little height: the display on the left, the buttons on the right */
+
+@media (min-aspect-ratio: 4/3) and (max-height: 760px) {
+  :root {
+    --key: clamp(84px, 20vh, 140px);
+  }
+
+  .chassis {
+    max-width: 920px;
+    display: grid;
+    grid-template: "lcd head" auto "lcd panel" 1fr "key key" auto "foot foot" auto / 1fr 1fr;
+  }
+
+  .lcd-bezel {
+    grid-area: lcd;
+  }
+
+  .faceplate {
+    grid-area: head;
+  }
+
+  .panel {
+    grid-area: panel;
+    grid-template-rows: 1fr 2fr;
+  }
+
+  .switch,
+  .pad {
+    height: auto;
+    min-height: 42px;
+  }
+
+  .key-well {
+    grid-area: key;
+  }
+
+  .faceplate-footer {
+    grid-area: foot;
+  }
+}
+
+/* A phone, sideways. */
+@media (min-aspect-ratio: 4/3) and (max-height: 480px) {
+  :root {
+    --desk-edge: 6px;
+    --gap: 8px;
+    --digits: 38px;
+    --ruler: 11px;
+    --strip: 22px;
+    --lcd-gap: 6px;
+    --lcd-room: 8px 12px 8px;
+    --row-gap: 7px;
+    --key: 72px;
+  }
+
+  .desk {
+    align-items: stretch;
+  }
+
+  .chassis {
+    max-width: none;
+    grid-template: "lcd head" auto "lcd panel" auto "key key" 1fr / 1fr 1fr;
+    padding: 9px 12px;
+    border-radius: 18px;
+  }
+
+  .lcd-bezel {
+    padding: 5px;
+  }
+
+  .lcd-foot,
+  .layers li {
+    letter-spacing: 0.03em;
+  }
+
+  .panel button {
+    padding: 0 9px;
+    letter-spacing: 0.05em;
+  }
+
+  .key-well {
+    padding: 6px 8px 13px;
+  }
+
+  .faceplate-footer {
+    display: none;
+  }
+}
+
+/* The smallest phones, either way up. */
+@media (max-width: 340px), (max-width: 600px) and (min-aspect-ratio: 4/3) {
+  .lcd-top {
+    gap: 6px;
+  }
+
+  .telemetry {
+    min-width: 100px;
+  }
+
+  .lcd-foot {
+    letter-spacing: 0;
+  }
+
+  .panel button {
+    padding: 0 7px;
+    letter-spacing: 0.02em;
+  }
+}
+
+/* ---- What the visitor has asked for */
+
+@media (hover: none) and (pointer: coarse) {
+  .shortcut,
+  .keycap-legend.is-key-name {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.space-keycap),
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .power-led.is-lit {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .lcd-screen,
+  .power-led,
+  .lamp,
+  .pad-mark {
+    forced-color-adjust: none;
+  }
+
+  .panel .pad[aria-checked="true"],
+  .panel .switch[aria-pressed="true"] {
+    border: 3px solid Highlight;
+  }
 }
