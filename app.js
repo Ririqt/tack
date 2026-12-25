@@ -350,6 +350,8 @@
     restart();
     mode = on ? "armed" : "free";
     paint();
+    // After pressing REC with Space, the next Space should be the first tap, not REC again.
+    if (on && document.activeElement === $("btn-rec")) key.focus();
     say(on ? "Ready. Your first tap starts the take." : "Recording off");
   }
 

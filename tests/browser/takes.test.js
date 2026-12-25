@@ -50,6 +50,19 @@ describe("takes", { skip: missing, concurrency: 4 }, () => {
   });
   after(() => site.close());
 
+  play("record with nothing but Tab and Space", {}, async (page) => {
+    for (const enters of ["Space", "Enter"]) {
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(() => document.activeElement.id), "btn-rec");
+      await page.keyboard.press(enters);
+      assert.equal(await mode(page), "armed");
+      await tap(page, SUNNY); // the first of these must not press REC again
+      assert.equal(await mode(page), "result");
+      await page.reload();
+      await page.clock.runFor(100);
+    }
+  });
+
   play("record, play it through once, and get a grade that is still there tomorrow", {}, async (page) => {
     assert.equal(await mode(page), "free");
     assert.equal(await attribute(page, "#btn-rec", "aria-pressed"), "false");
