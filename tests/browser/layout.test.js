@@ -14,13 +14,16 @@ const SIZES = [
   [412, 915], [390, 664], [375, 553], [360, 560], [320, 568],
   [844, 340], [667, 320], [568, 320],
 ];
+// A laptop zoomed in to 125, 150, 200, 250, 300 and 400%, and a folded phone. Here the page may scroll, but only down.
+const ZOOMED = [[1093, 526], [911, 438], [683, 328], [640, 400], [546, 262], [455, 219], [341, 164], [320, 256], [280, 653]];
 const TOUCH = { isMobile: true, hasTouch: true };
 const ofSize = ([width, height]) => ({ viewport: { width, height }, ...(width < 900 ? TOUCH : {}) });
 
 const saved = (progress) => `localStorage.setItem("tack.save", ${JSON.stringify(JSON.stringify(progress))});`;
-/** Someone who has played a lot. Silent, because hundreds of taps a second
+/** Someone who has played before. Silent, because hundreds of taps a second
     would keep the machine busy mixing them. */
-const VETERAN = saved({ total: 1234567, melody: "pocket", sound: false });
+const player = (total) => saved({ total, melody: "pocket", sound: false });
+const VETERAN = player(1234567);
 
 let site;
 
@@ -53,7 +56,7 @@ async function everyMode(page, look) {
 }
 
 /** Runs in the page: everything that does not fit right now. */
-function misfits({ width, height, touch }) {
+function misfits({ width, height }) {
   const found = [];
   const page = document.scrollingElement;
   if (page.scrollWidth > width) found.push(`the page is ${page.scrollWidth} wide`);
@@ -63,7 +66,7 @@ function misfits({ width, height, touch }) {
   for (const button of document.querySelectorAll("button")) {
     const box = button.getBoundingClientRect();
     if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) found.push(`${name(button)} is off the screen`);
-    if (touch && Math.min(box.width, box.height) < 40) found.push(`${name(button)} is ${box.width} by ${box.height}`);
+    if (Math.min(box.width, box.height) < 40) found.push(`${name(button)} is ${box.width} by ${box.height}`);
   }
 
   // Every word stays on the part it is printed on, uncut, and clear of the others.
@@ -161,18 +164,23 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
   });
   after(() => site.close());
 
-  for (const [kind, isKind] of [["computers", ([width]) => width >= 900], ["phones and tablets", ([width]) => width < 900]]) {
-    test(`on ${kind}, the key and record are on screen without scrolling, nothing overflows sideways, `
-      + "touch targets are at least 40px high, and the key stays put", { timeout: 60000 }, async () => {
-      const sizes = SIZES.filter(isKind);
-      const page = await site.game({ clock: true, setup: VETERAN, reducedMotion: "reduce", ...ofSize(sizes[0]) });
+  for (const [kind, sizes, options] of [
+    ["computers", SIZES.filter(([width]) => width >= 900), {}],
+    ["phones and tablets", SIZES.filter(([width]) => width < 900), TOUCH],
+    ["zoomed-in pages and a folded phone", ZOOMED, {}],
+  ]) {
+    const fits = sizes === ZOOMED ? "everything can be scrolled to" : "the key and record are on screen without scrolling";
+    test(`on ${kind}, ${fits}, nothing overflows sideways, `
+      + "buttons are at least 40px high, and the key stays put", { timeout: 60000 }, async () => {
+      const setup = sizes === ZOOMED ? player(12345) : VETERAN;
+      const page = await site.game({ clock: true, setup, reducedMotion: "reduce", ...options });
       const found = [];
       const home = {};
       const tryOn = async (state) => {
         for (const [width, height] of sizes) {
           const size = `${width}x${height}`;
           await page.setViewportSize({ width, height });
-          const faults = await page.evaluate(misfits, { width, height, touch: width < 900 });
+          const faults = await page.evaluate(misfits, { width, height: sizes === ZOOMED ? Infinity : height });
           found.push(...faults.map((fault) => `${size}, ${state}: ${fault}`));
           const well = JSON.stringify(await page.locator(".key-well").boundingBox());
           home[size] = home[size] || well;
