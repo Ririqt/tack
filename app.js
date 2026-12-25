@@ -554,6 +554,7 @@
   });
   document.addEventListener("pointerdown", () => {
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    window.focus(); // inside another page, that page would otherwise keep the keyboard
   });
 
   $("pads").addEventListener("keydown", (event) => {
@@ -628,8 +629,13 @@
   paint();
   audio.prepare(melody);
 
-  // Keep a copy for playing offline. Only websites can, not a file on a disk.
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  /** For playing offline. */
+  async function keepCopy() {
+    try {
+      await navigator.serviceWorker.register("sw.js");
+    } catch (_) {
+      // Not allowed here, as in some private windows and frames. It plays online.
+    }
   }
+  if (location.protocol.startsWith("http")) window.addEventListener("load", keepCopy); // not from a disk
 })();
