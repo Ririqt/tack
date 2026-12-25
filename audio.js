@@ -1,505 +1,798 @@
-/* TACK-01 Web Audio Melody Engine
- * Zero-dependency synthesizer with mechanical switch transient,
- * subtle tape slap delay, bass pulse, and 4 handcrafted melodies.
+/* TACK-01 sound
+ * Every sound is made in the browser: eight instruments, a small band that only
+ * moves when the player taps, and a room for them to stand in.
+ *
+ *   key clicks ───────────────────────────┐
+ *   instruments and band ─┬───────────────┼─► limiter ─► speakers
+ *                         ├─► room ───────┤
+ *                         └─► echo ───────┘
+ *
+ * The limiter is a plain curve. The browser's own compressor would delay every
+ * sound by about 6 ms, and a tap must never feel late.
  */
-
-(function (global) {
+(function (root) {
   "use strict";
 
-  const NOTE_FREQS = {
-    Bb1: 58.27, B1: 61.74,
-    C2: 65.41, D2: 73.42, Eb2: 77.78, E2: 82.41, F2: 87.31, G2: 98.0, A2: 110.0, Bb2: 116.54, B2: 123.47,
-    A1: 55.0,
-    B3: 246.94, Bb3: 233.08,
-    C4: 261.63, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, "F#4": 369.99, G4: 392.0, Ab4: 415.3, A4: 440.0, Bb4: 466.16, B4: 493.88,
-    C5: 523.25, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, G5: 783.99, Ab5: 830.61, A5: 880.0, Bb5: 932.33, B5: 987.77
+  // How each instrument sits in the mix. `room` and `echo` are how much of it is
+  // sent there, `sway` a drift from side to side, `second` how loud it plays the
+  // harmony when that is in its own voice.
+  const MIX = {
+    kalimba: { level: 0.53, room: 0.2, echo: 0.2 },
+    string: { level: 0.68, room: 0.3 },
+    piano: { level: 0.54, room: 0.18, echo: 0.2, sway: 0.3 },
+    pulse: { level: 1, room: 0.12, echo: 0.18 },
+    musicbox: { level: 0.57, room: 0.35, echo: 0.08, second: 0.45 },
+    felt: { level: 0.67, room: 0.35 },
+    harp: { level: 0.69, room: 0.35, second: 0.5 },
+    buzz: { level: 0.95, room: 0.15, echo: 0.06, second: 0.6 },
+    bowed: { level: 1.3, room: 0.4 },
+    bass: { level: 0.95 },
+    pad: { level: 1.05, room: 0.3 },
+    drums: { level: 1, room: 0.08 },
   };
 
-  const BANKS = {
-    sunny: {
-      id: "sunny",
-      code: "01",
-      name: "SUNNY",
-      subtitle: "F MAJ9",
-      voice: "kalimba",
-      notes: [
-        "F4", "A4", "C5", "E5", "D5", "C5", "A4", "G4",
-        "D4", "F4", "A4", "C5", "E5", "C5", "A4", "F4",
-        "Bb4", "D5", "F5", "A4", "C5", "D5", "C5", "A4",
-        "G4", "C5", "D5", "E5", "G5", "E5", "D5", "C5"
-      ],
-      bass: [
-        "F2", "F2", "D2", "D2",
-        "Bb1", "Bb1", "C2", "C2"
-      ],
-      chime: ["F5", "A5", "C5"]
+  // Each hit is a pitched thump that drops, or a burst of coloured noise.
+  const KITS = {
+    shaker: {
+      k: [{ from: 125, to: 52, peak: 0.6, fall: 0.26 }],
+      s: [{ noise: "snap", peak: 0.5, fall: 0.14 }],
+      h: [{ noise: "hiss", peak: 0.4, rise: 0.012, fall: 0.08 }],
+      crash: 0.12,
     },
-    bach: {
-      id: "bach",
-      code: "02",
-      name: "BACH",
-      subtitle: "BWV 846",
-      voice: "pluck",
-      notes: [
-        "C4", "E4", "G4", "C5", "E5", "G4", "C5", "E5",
-        "C4", "D4", "A4", "D5", "F5", "A4", "D5", "F5",
-        "B3", "D4", "G4", "D5", "F5", "G4", "D5", "F5",
-        "C4", "E4", "G4", "C5", "E5", "G4", "C5", "E5",
-        "C4", "E4", "A4", "E5", "A5", "A4", "E5", "A5",
-        "C4", "D4", "F#4", "A4", "D5", "F#4", "A4", "D5",
-        "B3", "D4", "G4", "D5", "G5", "G4", "D5", "G5",
-        "B3", "D4", "F4", "G4", "D5", "F4", "B4", "D5"
-      ],
-      bass: [
-        "C2", "C2", "C2", "C2",
-        "B1", "B1", "C2", "C2",
-        "C2", "C2", "C2", "C2",
-        "B1", "B1", "G2", "G2"
-      ],
-      chime: ["C5", "E5", "G5"]
+    brush: {
+      k: [{ from: 90, to: 48, peak: 0.62, fall: 0.28 }],
+      s: [{ noise: "brush", peak: 0.38, rise: 0.02, fall: 0.2 }],
+      h: [{ noise: "hiss", peak: 0.24, rise: 0.004, fall: 0.05 }],
+      crash: 0.08,
     },
-    lofi: {
-      id: "lofi",
-      code: "03",
-      name: "LO-FI",
-      subtitle: "EB MAJ9",
-      voice: "rhodes",
-      notes: [
-        "Eb4", "G4", "Bb4", "D5", "F5", "D5", "Bb4", "G4",
-        "C4", "Eb4", "G4", "Bb4", "D5", "Bb4", "G4", "F4",
-        "F4", "Ab4", "C5", "Eb5", "G5", "Eb5", "C5", "Ab4",
-        "Bb3", "D4", "Ab4", "C5", "G5", "F5", "D5", "Bb4"
-      ],
-      bass: [
-        "Eb2", "Eb2", "C2", "C2",
-        "F2", "F2", "Bb1", "Bb1"
-      ],
-      chime: ["Eb5", "G5", "Bb5"]
+    dusty: {
+      k: [{ from: 115, to: 46, peak: 0.75, fall: 0.34 }],
+      s: [{ noise: "snap", peak: 0.42, fall: 0.18 }, { from: 230, to: 170, peak: 0.16, fall: 0.12 }],
+      h: [{ noise: "brush", peak: 0.26, fall: 0.06 }],
+      crash: 0.1,
     },
-    pocket: {
-      id: "pocket",
-      code: "04",
-      name: "POCKET",
-      subtitle: "C POP",
-      voice: "arcade",
-      notes: [
-        "C5", "G4", "E4", "G4", "C5", "D5", "E5", "G5",
-        "B4", "G4", "D4", "G4", "B4", "C5", "D5", "B4",
-        "A4", "E4", "C4", "E4", "A4", "B4", "C5", "E5",
-        "F4", "A4", "C5", "F5", "G5", "F5", "D5", "B4"
+    pop: {
+      k: [{ from: 170, to: 50, peak: 0.7, fall: 0.22 }],
+      s: [
+        { noise: "snap", peak: 0.26, fall: 0.03 },
+        { noise: "snap", peak: 0.26, fall: 0.03, after: 0.011 },
+        { noise: "snap", peak: 0.36, fall: 0.16, after: 0.023 },
       ],
-      bass: [
-        "C2", "C2", "G2", "G2",
-        "A1", "A1", "F2", "G2"
-      ],
-      chime: ["C5", "G5", "E5"]
+      h: [{ noise: "hiss", peak: 0.4, fall: 0.06 }],
+      crash: 0.16,
+    },
+    train: {
+      k: [{ from: 105, to: 50, peak: 0.6, fall: 0.18 }],
+      s: [{ noise: "brush", peak: 0.42, rise: 0.003, fall: 0.11 }],
+      h: [{ noise: "hiss", peak: 0.28, fall: 0.045 }],
+      crash: 0.14,
+    },
+  };
+
+  // Overtones of the waves that are drawn rather than built in, from the first up.
+  const WAVES = {
+    hammer: [1, 0.62, 0.38, 0.26, 0.15, 0.1, 0.03, 0.05, 0.04, 0.03, 0.02, 0.015],
+    air: [1, 0.5, 0.26, 0.15, 0.09, 0.05],
+    reed: Array.from({ length: 24 }, (_, n) => Math.sin(Math.PI * (n + 1) * 0.3) / (n + 1)),
+  };
+
+  const DEFAULT_BEAT = 0.25; // seconds, until the player has set one
+  const WAIT_AT_MOST = 1000; // ms a tap may wait for the browser to allow sound
+  const MOST_VOICES = 16;
+
+  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const frequencyOf = (midi) => 440 * 2 ** ((midi - 69) / 12);
+  /** 1, give or take `amount`: no two taps are quite the same. */
+  const about = (amount) => 1 + (Math.random() * 2 - 1) * amount;
+
+  // ---- Sounds that are worked out sample by sample, ahead of time
+
+  const RATE = 48000; // browsers convert if the speakers run at another rate
+  const samples = (seconds) => new Float32Array(Math.floor(RATE * seconds));
+  const noise = () => Math.random() * 2 - 1;
+
+  /** Noise with a colour: everything below `low` and above `high` is taken out. */
+  function colouredNoise(low, high) {
+    const out = samples(0.5);
+    const down = 1 - Math.exp((-2 * Math.PI * high) / RATE);
+    const up = 1 - Math.exp((-2 * Math.PI * low) / RATE);
+    let a = 0, b = 0, c = 0, d = 0, most = 0;
+    for (let i = 0; i < out.length; i++) {
+      a += down * (noise() - a);
+      b += down * (a - b);
+      c += up * (b - c);
+      d += up * (b - c - d);
+      out[i] = b - c - d;
+      most = Math.max(most, Math.abs(out[i]));
     }
+    return out.map((v) => v / most);
+  }
+
+  /** A key going down or coming back up: a hard little click over a dull knock. */
+  function keySound({ click, ring, knock, from, to, length }) {
+    const out = samples(length);
+    const damping = 0.86;
+    const spin = 2 * damping * Math.cos((2 * Math.PI * ring) / RATE);
+    let y1 = 0, y2 = 0, turn = 0;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / RATE;
+      const y = noise() * Math.exp(-t / 0.004) + spin * y1 - damping * damping * y2;
+      y2 = y1;
+      y1 = y;
+      turn += (2 * Math.PI * from * (to / from) ** Math.min(1, t / 0.026)) / RATE;
+      out[i] = click * y + knock * Math.sin(turn) * Math.exp(-t / 0.009);
+    }
+    return out;
+  }
+
+  /** The room, as one ear hears it: noise that dies away, its highs first. */
+  function roomSound(seconds) {
+    const out = samples(seconds);
+    const start = Math.floor(RATE * 0.012);
+    const fade = Math.exp(-6.9 / (RATE * seconds));
+    const dull = Math.exp(-1 / (RATE * 0.22));
+    let level = 1, open = 0.6, smooth = 0;
+    for (let i = start; i < out.length; i++) {
+      smooth += (0.12 + open) * (noise() - smooth);
+      out[i] = smooth * level * Math.min(1, (i - start) / (RATE * 0.006));
+      level *= fade;
+      open *= dull;
+    }
+    return out;
+  }
+
+  /**
+   * A plucked string: one burst sent round a loop as long as the note's wave,
+   * losing a little of its brightness on every trip (Karplus and Strong, 1983).
+   */
+  function pluckedString(frequency, { bright, position, ...shape }) {
+    const sustain = shape.sustain * clamp(Math.sqrt(262 / frequency), 0.5, 1.4);
+    const out = samples(clamp(sustain, 1, 2.4));
+    const smoothing = 0.5 - 0.3 * bright;
+    const loop = RATE / frequency - smoothing;
+    const size = Math.floor(loop - 0.1);
+    const fraction = loop - size; // the loop is never a whole number of samples
+    const nudge = (1 - fraction) / (1 + fraction);
+    const loss = 10 ** (-3 / (frequency * sustain));
+
+    // The burst holds every overtone of a string plucked at `position`.
+    const line = new Float32Array(size);
+    for (let n = 1; n * frequency < 9000; n++) {
+      const height = Math.sin(Math.PI * n * position) / n ** (1.5 - 0.7 * bright);
+      const start = (n * n * 2.399) % (2 * Math.PI); // scattered, but the same every time
+      const [c, s] = [Math.cos((2 * Math.PI * n) / size), Math.sin((2 * Math.PI * n) / size)];
+      let x = Math.cos(start), y = Math.sin(start);
+      for (let i = 0; i < size; i++) {
+        line[i] += height * y;
+        [x, y] = [x * c - y * s, y * c + x * s];
+      }
+    }
+
+    const opening = RATE * 0.12;
+    let before = 0, inBefore = 0, outBefore = 0, energy = 0;
+    for (let i = 0; i < out.length; i++) {
+      const x = line[i % size];
+      out[i] = x;
+      if (i < opening) energy += x * x;
+      const smooth = loss * ((1 - smoothing) * x + smoothing * before);
+      before = x;
+      outBefore = nudge * smooth + inBefore - nudge * outBefore;
+      inBefore = smooth;
+      line[i % size] = outBefore;
+    }
+    const even = 0.2 / Math.sqrt(energy / opening); // every pitch equally loud
+    const fadeIn = RATE * 0.0008;
+    const fadeOut = RATE * 0.1;
+    return out.map((v, i) => v * even * Math.min(1, i / fadeIn, (out.length - i) / fadeOut));
+  }
+
+  const STRINGS = {
+    string: { bright: 0.75, sustain: 2.4, position: 0.12 },
+    harp: { bright: 0.1, sustain: 3.2, position: 0.36 },
+  };
+  /** Strings are worked out for every third pitch; the ones between are shifted. */
+  const nearestString = (midi) => Math.round(midi / 3) * 3;
+
+  // Each gives one list of samples per ear.
+  const SOUNDS = {
+    room: () => [roomSound(1.3), roomSound(1.3)],
+    down: () => [keySound({ click: 0.09, ring: 2600, knock: 0.16, from: 175, to: 62, length: 0.045 })],
+    up: () => [keySound({ click: 0.035, ring: 3600, knock: 0.035, from: 260, to: 150, length: 0.03 })],
+    thump: () => [colouredNoise(60, 420)],
+    snap: () => [colouredNoise(700, 3200)],
+    brush: () => [colouredNoise(2200, 7000)],
+    hiss: () => [colouredNoise(7000, 16000)],
   };
 
-  class TackAudioEngine {
-    constructor() {
-      this.ctx = null;
-      this.master = null;
-      this.delayInput = null;
-      this.noiseBuffer = null;
+  function workOut(name) {
+    if (SOUNDS[name]) return SOUNDS[name]();
+    const [voice, midi] = name.split(" ");
+    return [pluckedString(frequencyOf(Number(midi)), STRINGS[voice])];
+  }
+
+  /** Every worked-out sound a melody needs. */
+  function soundsFor(melody) {
+    const names = new Set(Object.keys(SOUNDS));
+    if (STRINGS[melody.voice]) {
+      for (const step of [...melody.steps, melody.ending]) {
+        for (const note of step.notes) names.add(`${melody.voice} ${nearestString(note.midi)}`);
+      }
+    }
+    return names;
+  }
+
+  const idle = () => new Promise((resolve) => {
+    if (root.requestIdleCallback) root.requestIdleCallback(resolve, { timeout: 500 });
+    else setTimeout(resolve, 30);
+  });
+
+  // ---- The instruments. Each fills one voice with one note.
+
+  const INSTRUMENTS = {
+    kalimba(engine, voice, { frequency, at, touch, ring }) {
+      const fall = clamp(1.5 * Math.sqrt(440 / frequency), 0.9, 1.9) * ring;
+      engine.ring(voice, { frequency, peak: 0.5, fall, at });
+      engine.ring(voice, { frequency: frequency * 2, peak: 0.07 * touch, fall: fall * 0.4, at });
+      engine.ring(voice, { frequency: frequency * 5.4, peak: 0.07 * touch * touch, rise: 0.001, fall: 0.18, at });
+      engine.burst(voice, { noise: "thump", peak: 0.22, fall: 0.05, at });
+    },
+
+    string(engine, voice, note) {
+      engine.pluck(voice, note, "string");
+    },
+
+    harp(engine, voice, note) {
+      engine.pluck(voice, note, "harp");
+    },
+
+    piano(engine, voice, { frequency, at, touch, ring }) {
+      const fall = clamp(2.3 * (262 / frequency) ** 0.4, 1.1, 2.6) * ring;
+      const body = engine.ring(voice, { frequency, peak: 0.42, rise: 0.002, fall, at });
+      engine.bend(voice, body, { frequency, depth: 1.15 * touch * touch, fall: fall * 0.45, at });
+      const bell = Math.min(frequency * 14, 9000);
+      engine.ring(voice, { frequency: bell, peak: 0.035 * touch * touch, rise: 0.001, fall: 0.22, at });
+    },
+
+    pulse(engine, voice, { frequency, at, touch, ring }) {
+      const to = engine.filter(voice, { from: 1200 + 3600 * touch, to: 800, over: 0.09, q: 2.5, at });
+      engine.ring(voice, { wave: "reed", frequency, peak: 0.42, fall: 0.8 * ring, at, to });
+      engine.ring(voice, { wave: "reed", frequency, detune: 9, peak: 0.18, fall: 0.8 * ring, at, to });
+    },
+
+    musicbox(engine, voice, { frequency, at, touch, ring }) {
+      const fall = clamp(2 * Math.sqrt(440 / frequency), 1.1, 2.4) * ring;
+      const depth = clamp(330 / frequency, 0.3, 1); // low tines need overtones to be heard
+      engine.ring(voice, { frequency, peak: 0.4, rise: 0.001, fall, at });
+      engine.ring(voice, { frequency: frequency * 2, peak: 0.16 * depth, rise: 0.001, fall: fall * 0.6, at });
+      engine.ring(voice, { frequency: frequency * 3, peak: 0.1 * depth, rise: 0.001, fall: fall * 0.4, at });
+      engine.ring(voice, { frequency: Math.min(frequency * 6.27, 9500), peak: 0.06 * touch, rise: 0.001, fall: 0.3, at });
+    },
+
+    felt(engine, voice, { frequency, at, touch, ring }) {
+      const bright = clamp(frequency * 7 * touch, 1100, 4200);
+      const to = engine.filter(voice, { from: bright, to: clamp(frequency * 2.5, 600, 1600), over: 0.25, q: 0.5, at });
+      engine.ring(voice, { wave: "hammer", frequency, detune: -1.5, peak: 0.24, rise: 0.004, fall: 1 * ring, at, to });
+      engine.ring(voice, { wave: "hammer", frequency, detune: 1.5, peak: 0.24, rise: 0.004, fall: 3 * ring, at, to });
+      engine.burst(voice, { noise: "thump", peak: 0.16, fall: 0.07, at });
+    },
+
+    buzz(engine, voice, { frequency, at, beat, ring }) {
+      const until = at + clamp(beat * 0.92, 0.05, 0.24) * (ring > 1 ? 4 : 1);
+      const to = engine.filter(voice, { from: 3400, to: 1900, over: 0.05, q: 1.2, at });
+      const wings = [
+        engine.hold(voice, { wave: "sawtooth", frequency, peak: 0.2, rise: 0.006, until, release: 0.04, at, to }),
+        engine.hold(voice, { wave: "square", frequency: frequency / 2, peak: 0.06, rise: 0.006, until, release: 0.04, at, to }),
+      ];
+      engine.shake(voice, wings, { rate: 27 * about(0.1), cents: 16, at, until: until + 0.04 });
+    },
+
+    /** Round and low, with enough overtone to be heard on a phone. */
+    bass(engine, voice, { frequency, at, fall }) {
+      engine.ring(voice, { frequency, peak: 0.42, rise: 0.006, fall, at });
+      engine.ring(voice, { frequency: frequency * 2, peak: 0.16, rise: 0.004, fall: fall * 0.6, at });
+      engine.ring(voice, { frequency: frequency * 3, peak: 0.06, rise: 0.004, fall: fall * 0.35, at });
+    },
+  };
+
+  /** What `part` is sounding at `index`, if it began on an earlier tap. */
+  function underway(melody, index, part) {
+    for (let back = 0; back <= index; back++) {
+      const event = melody.steps[index - back][part];
+      if (event) return back < event.hold ? { ...event, hold: event.hold - back } : null;
+    }
+    return null;
+  }
+
+  function openContext() {
+    const Context = root.AudioContext || root.webkitAudioContext;
+    return Context ? new Context() : null;
+  }
+
+  class AudioEngine {
+    constructor({ createContext = openContext } = {}) {
       this.enabled = true;
+      this.createContext = createContext;
+      this.ctx = null;
+      this.level = 0; // how much of the band played the last tap
+      this.voices = [];
+      this.held = {}; // the bass, chord and bowed notes that last until the next one
+      this.waiting = null; // the latest tap made before sound was allowed
+      this.airless = false; // the room is shut after a hush
+      this.sleeping = 0;
+      this.worked = new Map(); // sounds made ahead of time, as plain samples
+      this.buffers = new Map(); // the same once the browser has them
+      this.preparing = null;
     }
 
-    ensureContext() {
-      if (!this.ctx) {
-        const AudioCtx = global.AudioContext || global.webkitAudioContext;
-        if (!AudioCtx) return false;
+    get running() {
+      return this.ctx !== null && this.ctx.state === "running";
+    }
 
-        this.ctx = new AudioCtx();
+    /** The sound card's own clock, in seconds. */
+    get now() {
+      return this.ctx ? this.ctx.currentTime : 0;
+    }
 
-        // Master limiter + output chain
-        const compressor = this.ctx.createDynamicsCompressor();
-        compressor.threshold.value = -14;
-        compressor.knee.value = 18;
-        compressor.ratio.value = 6;
-        compressor.attack.value = 0.003;
-        compressor.release.value = 0.14;
+    // ---- What the game calls. Sounds start at `at` on that clock, or right away.
 
-        this.master = this.ctx.createGain();
-        this.master.gain.value = 0.82;
-        this.master.connect(compressor);
-        compressor.connect(this.ctx.destination);
-
-        // Warm filtered tape-slap echo send
-        this.delayInput = this.ctx.createGain();
-        this.delayInput.gain.value = 0.2;
-
-        const delay = this.ctx.createDelay(0.5);
-        delay.delayTime.value = 0.185;
-
-        const feedback = this.ctx.createGain();
-        feedback.gain.value = 0.24;
-
-        const delayFilter = this.ctx.createBiquadFilter();
-        delayFilter.type = "lowpass";
-        delayFilter.frequency.value = 2400;
-
-        this.delayInput.connect(delay);
-        delay.connect(delayFilter);
-        delayFilter.connect(this.master);
-        delayFilter.connect(feedback);
-        feedback.connect(delay);
-
-        // Short white-noise buffer for mechanical switch click + subtle hat
-        const sampleCount = Math.floor(this.ctx.sampleRate * 0.06);
-        this.noiseBuffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
-        const data = this.noiseBuffer.getChannelData(0);
-        for (let i = 0; i < sampleCount; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.22));
-        }
+    /** Works out a melody's sounds in the page's idle moments, so no tap has to wait. */
+    async prepare(melody) {
+      this.preparing = melody;
+      for (const name of soundsFor(melody)) {
+        await idle();
+        if (this.preparing !== melody) return;
+        if (!this.buffers.has(name)) this.samplesOf(name);
       }
+    }
 
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume();
+    /** Call inside every tap: browsers only start sound from a real gesture. */
+    unlock() {
+      if (!this.enabled) return;
+      clearTimeout(this.sleeping);
+      if (!this.ctx) this.open();
+      if (this.ctx && this.ctx.state !== "running") Promise.resolve(this.ctx.resume()).catch(() => {});
+    }
+
+    /** Resolves once sound comes out, or soon enough if it never will. */
+    async ready() {
+      for (let i = 0; i < 20 && this.enabled && this.ctx && !this.running; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
       }
-      return true;
     }
 
-    setEnabled(enabled) {
-      this.enabled = Boolean(enabled);
-    }
-
-    getBank(bankId) {
-      return BANKS[bankId] || BANKS.sunny;
-    }
-
-    getNoteFrequency(noteName) {
-      return NOTE_FREQS[noteName] || 440;
-    }
-
-    playTackTransient(now) {
-      // Crisp mechanical keycap switch click + subtle low thock
-      const click = this.ctx.createBufferSource();
-      click.buffer = this.noiseBuffer;
-
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.value = 2600;
-      bp.Q.value = 1.6;
-
-      const clickGain = this.ctx.createGain();
-      clickGain.gain.setValueAtTime(0.16, now);
-      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.016);
-
-      click.connect(bp);
-      bp.connect(clickGain);
-      clickGain.connect(this.master);
-      click.start(now);
-      click.stop(now + 0.02);
-
-      const thock = this.ctx.createOscillator();
-      thock.type = "sine";
-      thock.frequency.setValueAtTime(175, now);
-      thock.frequency.exponentialRampToValueAtTime(62, now + 0.026);
-
-      const thockGain = this.ctx.createGain();
-      thockGain.gain.setValueAtTime(0.14, now);
-      thockGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-
-      thock.connect(thockGain);
-      thockGain.connect(this.master);
-      thock.start(now);
-      thock.stop(now + 0.034);
-    }
-
-    playBassPulse(freq, now) {
-      const osc = this.ctx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, now);
-
-      const lp = this.ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(340, now);
-      lp.frequency.exponentialRampToValueAtTime(150, now + 0.24);
-
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.24, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-
-      osc.connect(lp);
-      lp.connect(gain);
-      gain.connect(this.master);
-
-      osc.start(now);
-      osc.stop(now + 0.36);
-    }
-
-    playBrushHat(now) {
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuffer;
-
-      const hp = this.ctx.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.value = 6800;
-
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
-
-      src.connect(hp);
-      hp.connect(gain);
-      gain.connect(this.master);
-      src.start(now);
-      src.stop(now + 0.038);
-    }
-
-    playVoice(voice, freq, now, energy) {
-      if (voice === "kalimba") {
-        // Warm wooden kalimba / marimba tone
-        const osc1 = this.ctx.createOscillator();
-        osc1.type = "sine";
-        osc1.frequency.setValueAtTime(freq, now);
-
-        const osc2 = this.ctx.createOscillator();
-        osc2.type = "triangle";
-        osc2.frequency.setValueAtTime(freq * 2, now);
-
-        const tine = this.ctx.createOscillator();
-        tine.type = "sine";
-        tine.frequency.setValueAtTime(freq * 3.98, now);
-
-        const g1 = this.ctx.createGain();
-        g1.gain.setValueAtTime(0.001, now);
-        g1.gain.linearRampToValueAtTime(0.32, now + 0.005);
-        g1.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
-
-        const g2 = this.ctx.createGain();
-        g2.gain.setValueAtTime(0.001, now);
-        g2.gain.linearRampToValueAtTime(0.09 + energy * 0.04, now + 0.004);
-        g2.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-
-        const gTine = this.ctx.createGain();
-        gTine.gain.setValueAtTime(0.055, now);
-        gTine.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-
-        osc1.connect(g1);
-        osc2.connect(g2);
-        tine.connect(gTine);
-
-        g1.connect(this.master);
-        g1.connect(this.delayInput);
-        g2.connect(this.master);
-        gTine.connect(this.master);
-
-        osc1.start(now);
-        osc2.start(now);
-        tine.start(now);
-        osc1.stop(now + 0.46);
-        osc2.stop(now + 0.14);
-        tine.stop(now + 0.03);
+    /** One tap: the note at `index`, or the closing chord just past the end. */
+    strike(melody, index, { level = 0, period = null, at = this.now } = {}) {
+      if (!this.enabled || !this.ctx) return;
+      if (!this.running) {
+        // Notes placed on a stopped clock would all sound together once it starts.
+        const play = () => this.strike(melody, index, { level, period });
+        this.waiting = { play, until: performance.now() + WAIT_AT_MOST };
         return;
       }
+      at = Math.max(at, this.now);
+      const beat = period ? period / 1000 : DEFAULT_BEAT;
+      const closing = index >= melody.steps.length;
+      const step = closing ? melody.ending : melody.steps[index];
+      const joins = (layer) => level >= layer && this.level < layer;
+      const part = (layer, name) => {
+        if (level < layer) return null;
+        return step[name] || (joins(layer) && !closing ? underway(melody, index, name) : null);
+      };
+      this.voices = this.voices.filter((voice) => voice.end > this.now);
+      this.openAir(at, beat);
 
-      if (voice === "pluck") {
-        // Acoustic harp / baroque plucked harpsichord hybrid
-        const osc1 = this.ctx.createOscillator();
-        osc1.type = "sawtooth";
-        osc1.frequency.setValueAtTime(freq, now);
+      this.click("down", at, 1);
+      this.playTune(melody, step, { at, beat, closing });
+      this.playBass(part(1, "bass"), { at, beat });
+      if (level >= 2) this.playDrums(KITS[melody.kit], joins(2) ? "KH" : step.drums, { at, closing });
+      this.playChord(part(3, "chord"), { at, beat });
+      this.playHarmony(melody, part(4, "harmony"), { at, beat, closing });
 
-        const osc2 = this.ctx.createOscillator();
-        osc2.type = "triangle";
-        osc2.frequency.setValueAtTime(freq * 1.002, now);
-
-        const filter = this.ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.Q.value = 1.4;
-        filter.frequency.setValueAtTime(Math.min(4800, freq * (5.2 + energy * 2.5)), now);
-        filter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.35), now + 0.28);
-
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.24, now + 0.004);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
-
-        osc1.connect(filter);
-        osc2.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.master);
-        gain.connect(this.delayInput);
-
-        osc1.start(now);
-        osc2.start(now);
-        osc1.stop(now + 0.55);
-        osc2.stop(now + 0.55);
-        return;
-      }
-
-      if (voice === "rhodes") {
-        // Warm FM Rhodes electric piano
-        const carrier = this.ctx.createOscillator();
-        carrier.type = "sine";
-        carrier.frequency.setValueAtTime(freq, now);
-
-        const mod = this.ctx.createOscillator();
-        mod.type = "sine";
-        mod.frequency.setValueAtTime(freq * 3, now);
-
-        const modGain = this.ctx.createGain();
-        modGain.gain.setValueAtTime(freq * (0.65 + energy * 0.45), now);
-        modGain.gain.exponentialRampToValueAtTime(0.5, now + 0.14);
-
-        mod.connect(modGain);
-        modGain.connect(carrier.frequency);
-
-        const warmSub = this.ctx.createOscillator();
-        warmSub.type = "triangle";
-        warmSub.frequency.setValueAtTime(freq, now);
-
-        const lp = this.ctx.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.setValueAtTime(2200, now);
-
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.28, now + 0.007);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
-
-        const subGain = this.ctx.createGain();
-        subGain.gain.setValueAtTime(0.09, now);
-        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-
-        carrier.connect(lp);
-        warmSub.connect(subGain);
-        subGain.connect(lp);
-        lp.connect(gain);
-        gain.connect(this.master);
-        gain.connect(this.delayInput);
-
-        carrier.start(now);
-        mod.start(now);
-        warmSub.start(now);
-        carrier.stop(now + 0.65);
-        mod.stop(now + 0.2);
-        warmSub.stop(now + 0.5);
-        return;
-      }
-
-      // "arcade" — crisp, cheerful analog synth-pop pluck
-      const osc1 = this.ctx.createOscillator();
-      osc1.type = "square";
-      osc1.frequency.setValueAtTime(freq, now);
-
-      const osc2 = this.ctx.createOscillator();
-      osc2.type = "triangle";
-      osc2.frequency.setValueAtTime(freq * 0.997, now);
-
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.Q.value = 2.0;
-      filter.frequency.setValueAtTime(3200 + energy * 1400, now);
-      filter.frequency.exponentialRampToValueAtTime(520, now + 0.16);
-
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.22, now + 0.004);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-
-      osc1.connect(filter);
-      osc2.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.master);
-      gain.connect(this.delayInput);
-
-      osc1.start(now);
-      osc2.start(now);
-      osc1.stop(now + 0.3);
-      osc2.stop(now + 0.3);
+      if (level < 3) this.letGo("chord", at, 0.25);
+      if (level < 4) this.letGo("harmony", at, 0.25);
+      this.level = level;
     }
 
-    playStep(bankId, stepIndex, tps) {
-      const bank = this.getBank(bankId);
-      const noteName = bank.notes[stepIndex % bank.notes.length];
-      if (!this.enabled) return noteName;
-      if (!this.ensureContext()) return noteName;
-
-      const now = this.ctx.currentTime;
-      const freq = this.getNoteFrequency(noteName);
-      const energy = Math.min(1, tps / 8);
-
-      // 1. Tactile keyswitch transient
-      this.playTackTransient(now);
-
-      // 2. Melodic voice
-      this.playVoice(bank.voice, freq, now, energy);
-
-      // 3. Harmonic bass pulse every 4 taps
-      if (stepIndex % 4 === 0 && bank.bass.length > 0) {
-        const bassIdx = Math.floor((stepIndex % bank.notes.length) / 4) % bank.bass.length;
-        const bassFreq = this.getNoteFrequency(bank.bass[bassIdx]);
-        this.playBassPulse(bassFreq, now);
-      }
-
-      // 4. Groove companions as tapping speed picks up
-      if (tps >= 3.2 && stepIndex % 2 === 1) {
-        this.playBrushHat(now);
-      }
-
-      if (tps >= 5.5 && stepIndex % 8 === 4) {
-        // Subtle octave harmonic sparkle on fast groove
-        const shimmer = this.ctx.createOscillator();
-        shimmer.type = "sine";
-        shimmer.frequency.setValueAtTime(freq * 2, now);
-        const sGain = this.ctx.createGain();
-        sGain.gain.setValueAtTime(0.001, now);
-        sGain.gain.linearRampToValueAtTime(0.055, now + 0.006);
-        sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-        shimmer.connect(sGain);
-        sGain.connect(this.delayInput);
-        shimmer.start(now);
-        shimmer.stop(now + 0.26);
-      }
-
-      return noteName;
+    /** The key coming back up. */
+    keyUp(at = this.now) {
+      if (this.enabled && this.running) this.click("up", at, 1);
     }
 
-    playMilestoneChime(bankId) {
-      if (!this.enabled || !this.ensureContext()) return;
-      const bank = this.getBank(bankId);
-      const now = this.ctx.currentTime;
-      bank.chime.forEach((note, idx) => {
-        const start = now + idx * 0.055;
-        const osc = this.ctx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(this.getNoteFrequency(note), start);
+    /** A button. */
+    tick(at = this.now) {
+      if (this.enabled && this.running) this.click("down", at, 0.7);
+    }
 
-        const gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.09, start + 0.008);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
-
-        osc.connect(gain);
-        gain.connect(this.master);
-        gain.connect(this.delayInput);
-        osc.start(start);
-        osc.stop(start + 0.58);
+    /** A run up the closing chord, for round numbers and new bests. */
+    chime(melody, at = this.now) {
+      if (!this.enabled || !this.running) return;
+      const notes = melody.ending.notes.slice(-3).map((note) => note.midi);
+      const up = notes[2] + 12 <= 91 ? 12 : 0;
+      this.openAir(at, DEFAULT_BEAT);
+      notes.forEach((midi, n) => {
+        this.play("musicbox", midi + up, { at: at + n * 0.075, beat: DEFAULT_BEAT, level: 0.5, touch: 0.9, pan: (n - 1) * 0.3 });
       });
     }
 
-    playSwitchClick() {
-      if (!this.enabled || !this.ensureContext()) return;
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(540, now);
-      osc.frequency.exponentialRampToValueAtTime(220, now + 0.018);
+    /** The player has paused: held notes fade, plucked ones ring out. */
+    rest() {
+      this.level = 0;
+      for (const name of Object.keys(this.held)) this.letGo(name, this.now, 0.5);
+    }
 
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+    /** Stops everything, the room included. */
+    hush() {
+      this.level = 0;
+      this.waiting = null;
+      this.held = {};
+      if (!this.ctx) return;
+      const at = this.now;
+      for (const voice of this.voices) this.cut(voice, at, 0.04);
+      this.voices = [];
+      if (this.airless) return;
+      this.airless = true;
+      const { gain } = this.air;
+      const now = gain.value;
+      gain.cancelScheduledValues(at);
+      gain.setValueAtTime(now, at);
+      gain.linearRampToValueAtTime(0, at + 0.05);
+    }
 
-      osc.connect(gain);
-      gain.connect(this.master);
-      osc.start(now);
-      osc.stop(now + 0.024);
+    /** The page is hidden: hush, and once that has faded give the speakers back. */
+    sleep() {
+      this.hush();
+      clearTimeout(this.sleeping);
+      this.sleeping = setTimeout(() => {
+        if (this.running) Promise.resolve(this.ctx.suspend()).catch(() => {});
+      }, 100);
+    }
+
+    // ---- The mixing desk
+
+    open() {
+      try {
+        this.ctx = this.createContext();
+      } catch (_) {
+        // No sound card, or too many pages holding one. Play on in silence.
+      }
+      if (!this.ctx) return;
+      const { ctx } = this;
+      ctx.onstatechange = () => {
+        if (ctx.state !== "running" || !this.waiting) return;
+        const { play, until } = this.waiting;
+        this.waiting = null;
+        if (performance.now() <= until) play();
+      };
+
+      // Untouched up to 0.6, then bending towards 0.97. The curve covers -2 to 2.
+      const limiter = ctx.createWaveShaper();
+      limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+        const x = (i / 2048 - 1) * 2;
+        const over = Math.abs(x) - 0.6;
+        return over <= 0 ? x : Math.sign(x) * (0.6 + 0.37 * Math.tanh(over / 0.37));
+      });
+      limiter.connect(ctx.destination);
+      this.out = this.gain(0.45, limiter);
+      this.air = this.gain(1, this.out); // what comes back from the room and the echo
+
+      this.room = ctx.createConvolver();
+      this.room.buffer = this.buffer(this.samplesOf("room"), ctx.sampleRate);
+      this.room.connect(this.air);
+
+      // Two delays passing the echo from side to side.
+      const near = ctx.createDelay(1);
+      const far = ctx.createDelay(1);
+      const dull = ctx.createBiquadFilter();
+      dull.frequency.value = 2400;
+      this.echo = this.gain(1, near);
+      near.connect(this.panner(-0.6, this.air));
+      near.connect(far);
+      far.connect(this.panner(0.6, this.gain(0.6, this.air)));
+      far.connect(dull);
+      dull.connect(this.gain(0.3, near));
+      this.echoTimes = [near.delayTime, far.delayTime];
+
+      this.strips = {};
+      this.waves = {};
+    }
+
+    gain(value, to) {
+      const node = this.ctx.createGain();
+      node.gain.value = value;
+      node.connect(to);
+      return node;
+    }
+
+    panner(pan, to) {
+      if (!this.ctx.createStereoPanner) return this.gain(1, to); // Safari before 14.1
+      const node = this.ctx.createStereoPanner();
+      node.pan.value = pan;
+      node.connect(to);
+      return node;
+    }
+
+    samplesOf(name) {
+      if (!this.worked.has(name)) this.worked.set(name, workOut(name));
+      return this.worked.get(name);
+    }
+
+    buffer(channels, rate = RATE) {
+      const buffer = this.ctx.createBuffer(channels.length, channels[0].length, rate);
+      channels.forEach((channel, n) => buffer.getChannelData(n).set(channel));
+      return buffer;
+    }
+
+    sound(name) {
+      if (!this.buffers.has(name)) {
+        this.buffers.set(name, this.buffer(this.samplesOf(name)));
+        this.worked.delete(name);
+      }
+      return this.buffers.get(name);
+    }
+
+    wave(name) {
+      if (!WAVES[name]) return null;
+      if (!this.waves[name]) {
+        const heights = Float32Array.from([0, ...WAVES[name]]);
+        this.waves[name] = this.ctx.createPeriodicWave(new Float32Array(heights.length), heights);
+      }
+      return this.waves[name];
+    }
+
+    /** An instrument's place at the desk, set up the first time it plays. */
+    strip(name) {
+      if (!this.strips[name]) {
+        const { level, room, echo, sway } = MIX[name];
+        const place = this.panner(0, this.out);
+        const strip = this.gain(level, place);
+        if (room) strip.connect(this.gain(room, this.room));
+        if (echo) strip.connect(this.gain(echo, this.echo));
+        if (sway && place.pan) {
+          const drift = this.ctx.createOscillator();
+          drift.frequency.value = 3.6;
+          drift.connect(this.gain(sway, place.pan));
+          drift.start();
+        }
+        this.strips[name] = strip;
+      }
+      return this.strips[name];
+    }
+
+    /** Lets the room back in after a hush, and keeps the echo in time with the player. */
+    openAir(at, beat) {
+      if (this.airless) {
+        this.airless = false;
+        this.air.gain.setTargetAtTime(1, at + 0.05, 0.15);
+      }
+      let time = beat * 1.5; // halfway between two later taps
+      while (time > 0.6) time /= 2;
+      for (const param of this.echoTimes) param.setTargetAtTime(time, at, 0.08);
+    }
+
+    // ---- Voices: one note each, with a fader of its own so it can be cut short
+
+    voice(strip, { at, level = 1, pan = 0 }) {
+      return this.join({ level, end: at, sources: [], fader: this.gain(level, this.panner(pan, this.strip(strip))) });
+    }
+
+    join(voice) {
+      this.voices.push(voice);
+      return voice;
+    }
+
+    cut(voice, at, fade) {
+      if (voice.end <= at + fade) return;
+      const { gain } = voice.fader;
+      const now = voice.cut ? voice.level * clamp(1 - (at - voice.cut.at) / voice.cut.fade, 0, 1) : voice.level;
+      gain.cancelScheduledValues(at);
+      gain.setValueAtTime(now, at);
+      gain.linearRampToValueAtTime(0, at + fade);
+      voice.cut = { at, fade };
+      voice.end = at + fade;
+      for (const source of voice.sources) source.stop(at + fade);
+    }
+
+    letGo(name, at, fade) {
+      if (this.held[name]) this.cut(this.held[name], at, fade);
+      delete this.held[name];
+    }
+
+    /** Starts a source in a voice and remembers when the voice will be over. */
+    start(voice, source, at, end) {
+      source.start(at);
+      source.stop(end);
+      voice.sources.push(source);
+      voice.end = Math.max(voice.end, end);
+      return source;
+    }
+
+    oscillator(wave, frequency, detune, to) {
+      const node = this.ctx.createOscillator();
+      const drawn = this.wave(wave);
+      if (drawn) node.setPeriodicWave(drawn);
+      else node.type = wave;
+      node.frequency.value = frequency;
+      node.detune.value = detune;
+      node.connect(to);
+      return node;
+    }
+
+    /** A tone that is struck and dies away; `fall` is how long until it is gone. */
+    ring(voice, { wave = "sine", frequency, detune = 0, peak, rise = 0.003, fall, at, to = voice.fader }) {
+      const envelope = this.gain(0, to);
+      envelope.gain.setValueAtTime(0, at);
+      envelope.gain.linearRampToValueAtTime(peak, at + rise);
+      envelope.gain.setTargetAtTime(0, at + rise, fall / 6.9);
+      const tone = this.oscillator(wave, frequency, detune + (about(3) - 1), envelope);
+      return this.start(voice, tone, at, at + rise + fall);
+    }
+
+    /** A tone that lasts until it is let go. */
+    hold(voice, { wave = "sine", frequency, detune = 0, peak, rise, until, release, at, to = voice.fader }) {
+      const envelope = this.gain(0, to);
+      const risen = Math.min(at + rise, until);
+      envelope.gain.setValueAtTime(0, at);
+      envelope.gain.linearRampToValueAtTime(peak, risen);
+      envelope.gain.setValueAtTime(peak, until);
+      envelope.gain.linearRampToValueAtTime(0, until + release);
+      return this.start(voice, this.oscillator(wave, frequency, detune, envelope), at, until + release);
+    }
+
+    /** Coloured noise, struck or brushed. */
+    burst(voice, { noise, peak, rise = 0.001, fall, at }) {
+      const envelope = this.gain(0, voice.fader);
+      envelope.gain.setValueAtTime(0, at);
+      envelope.gain.linearRampToValueAtTime(peak, at + rise);
+      envelope.gain.setTargetAtTime(0, at + rise, fall / 6.9);
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.sound(noise);
+      source.loop = true;
+      source.playbackRate.value = about(0.08);
+      source.connect(envelope);
+      source.start(at, Math.random() * 0.4);
+      source.stop(at + rise + fall);
+      voice.sources.push(source);
+      voice.end = Math.max(voice.end, at + rise + fall);
+    }
+
+    /** Rings one tone's pitch with another, which is what makes an electric piano bark. */
+    bend(voice, tone, { frequency, depth, fall, at }) {
+      const amount = this.gain(0, tone.frequency);
+      amount.gain.setValueAtTime(depth * frequency, at);
+      amount.gain.setTargetAtTime(depth * frequency * 0.12, at, fall / 6.9);
+      this.start(voice, this.oscillator("sine", frequency, 0, amount), at, at + fall * 2);
+    }
+
+    /** A quick wobble in pitch. */
+    shake(voice, tones, { rate, cents, at, until }) {
+      const amount = this.ctx.createGain();
+      amount.gain.value = cents;
+      for (const tone of tones) amount.connect(tone.detune);
+      this.start(voice, this.oscillator("sine", rate, 0, amount), at, until);
+    }
+
+    /** A filter that opens with the note and closes after it. */
+    filter(voice, { from, to, over, q, at }) {
+      const node = this.ctx.createBiquadFilter();
+      node.Q.value = q;
+      node.frequency.setValueAtTime(from, at);
+      node.frequency.setTargetAtTime(to, at, over);
+      node.connect(voice.fader);
+      return node;
+    }
+
+    pluck(voice, { midi, at }, name) {
+      const nearest = nearestString(midi);
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.sound(`${name} ${nearest}`);
+      source.playbackRate.value = 2 ** ((midi - nearest) / 12 + (about(3) - 1) / 1200);
+      source.connect(voice.fader);
+      this.start(voice, source, at, at + source.buffer.duration / source.playbackRate.value);
+    }
+
+    // ---- The parts
+
+    /** One note on one of the eight instruments. */
+    play(name, midi, { at, beat, level, touch, pan, ring = 1 }) {
+      const playing = this.voices.filter((voice) => voice.note);
+      if (playing.length >= MOST_VOICES) {
+        this.cut(playing[0], at, 0.03);
+        this.voices.splice(this.voices.indexOf(playing[0]), 1);
+      }
+      const voice = this.voice(name, { at, level, pan });
+      voice.note = true;
+      INSTRUMENTS[name](this, voice, { midi, frequency: frequencyOf(midi), at, beat, touch, ring });
+    }
+
+    playTune(melody, step, { at, beat, closing }) {
+      const { notes } = step;
+      const together = closing ? 1.15 / Math.sqrt(notes.length) : 1;
+      notes.forEach((note, n) => {
+        const touch = (step.downbeat ? 1.06 : 0.94) * about(0.08);
+        this.play(melody.voice, note.midi, {
+          at: closing ? at + n * 0.012 : at,
+          beat,
+          touch,
+          level: touch * together * (note.soft ? 0.5 : 1),
+          pan: clamp((note.midi - 66) / 45, -0.35, 0.35),
+          ring: closing ? 1.8 : 1,
+        });
+      });
+    }
+
+    playBass(note, { at, beat }) {
+      if (!note) return;
+      this.letGo("bass", at, 0.03);
+      const voice = this.voice("bass", { at, level: about(0.06) });
+      const fall = clamp(note.hold * beat * 1.8, 0.6, 3.5);
+      INSTRUMENTS.bass(this, voice, { frequency: frequencyOf(note.midi), at, fall });
+      this.held.bass = voice;
+    }
+
+    playDrums(kit, letters, { at, closing }) {
+      for (const letter of letters) {
+        const drum = letter.toLowerCase();
+        const pan = { k: 0, s: -0.12, h: 0.28 }[drum];
+        const voice = this.voice("drums", { at, level: (letter === drum ? 0.62 : 1) * about(0.12), pan });
+        for (const hit of kit[drum]) this.hit(voice, hit, at + (hit.after || 0));
+      }
+      if (closing) this.burst(this.voice("drums", { at, pan: 0.15 }), { noise: "hiss", peak: kit.crash, fall: 1.6, at });
+    }
+
+    hit(voice, hit, at) {
+      if (hit.noise) {
+        this.burst(voice, { ...hit, at });
+        return;
+      }
+      const drum = this.ring(voice, { frequency: hit.from, peak: hit.peak, rise: 0.002, fall: hit.fall, at });
+      drum.frequency.setValueAtTime(hit.from * about(0.03), at);
+      drum.frequency.exponentialRampToValueAtTime(hit.to, at + 0.05);
+    }
+
+    playChord(chord, { at, beat }) {
+      if (!chord) return;
+      this.letGo("chord", at, 0.18);
+      const voice = this.voice("pad", { at });
+      const left = this.panner(-0.7, voice.fader);
+      const right = this.panner(0.7, voice.fader);
+      const length = chord.hold * beat;
+      const shape = { wave: "air", rise: Math.min(0.09, length / 4), until: at + length * 1.1, release: 0.3, at };
+      for (const midi of chord.midi) {
+        const frequency = frequencyOf(midi);
+        this.hold(voice, { ...shape, frequency, detune: -5, peak: 0.055, to: left });
+        this.hold(voice, { ...shape, frequency, detune: 5, peak: 0.055, to: right });
+      }
+      this.held.chord = voice;
+    }
+
+    playHarmony(melody, note, { at, beat, closing }) {
+      if (!note) return;
+      const { second } = MIX[melody.voice];
+      if (second && !closing) {
+        this.play(melody.voice, note.midi, { at, beat, level: second * about(0.08), touch: 0.85, pan: -0.4 });
+        return;
+      }
+      this.letGo("harmony", at, 0.2);
+      const voice = this.voice("bowed", { at, pan: -0.25 });
+      const until = at + note.hold * beat * 1.1;
+      const tones = [-8, 0, 7].map((detune) => this.hold(voice, {
+        wave: "sawtooth", frequency: frequencyOf(note.midi), detune, peak: 0.045, rise: Math.min(0.16, beat), until, release: 0.35, at,
+      }));
+      this.shake(voice, tones, { rate: 5.2, cents: 6, at, until: until + 0.35 });
+      if (!closing) this.held.harmony = voice;
+    }
+
+    /** The key itself, straight to the speakers. */
+    click(direction, at, level) {
+      const loud = level * about(0.1);
+      const voice = this.join({ level: loud, end: at, sources: [], fader: this.gain(loud, this.out) });
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.sound(direction);
+      source.playbackRate.value = about(0.05);
+      source.connect(voice.fader);
+      this.start(voice, source, at, at + source.buffer.duration * 1.1);
     }
   }
 
-  global.TACK_BANKS = BANKS;
-  global.TackAudioEngine = TackAudioEngine;
-})(window);
+  root.Tack = Object.assign(root.Tack || {}, { AudioEngine });
+})(typeof window === "object" ? window : globalThis);
