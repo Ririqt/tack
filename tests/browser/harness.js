@@ -42,8 +42,8 @@ function listen(unplug) {
 /** The key going down is the only sound of this length. */
 const isKeyDown = (sound) => sound.length !== null && Math.abs(sound.length - 0.045) < 0.001;
 
-/** Behaves like GitHub Pages: the game is in a folder, and a browser may use a
-    file for ten minutes before asking again. */
+/** Behaves like GitHub Pages: the game is in a folder, other sites may load its
+    files, and a browser may use a file for ten minutes before asking again. */
 const FOLDER = "/tack/";
 function serve(root) {
   const server = http.createServer((request, response) => {
@@ -63,7 +63,9 @@ function serve(root) {
       const etag = `"${crypto.createHash("sha1").update(body).digest("hex")}"`;
       const type = TYPES[path.extname(file)] || "text/plain";
       const unchanged = request.headers["if-none-match"] === etag;
-      response.writeHead(unchanged ? 304 : 200, { "content-type": type, "cache-control": "max-age=600", etag });
+      response.writeHead(unchanged ? 304 : 200, {
+        "content-type": type, "cache-control": "max-age=600", "access-control-allow-origin": "*", etag,
+      });
       response.end(unchanged ? undefined : body);
     });
   });

@@ -394,6 +394,23 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await tacks(page), 3);
   });
 
+  test("it plays inside another page, space bar included", { timeout: 60000 }, async () => {
+    const page = await site.page({ serviceWorkers: "allow" }); // the frame does not allow them anyway
+    await page.goto(`${site.url}blank`);
+    // What sites that host small games do: scripts are allowed, and little else.
+    await page.setContent(`<iframe sandbox="allow-scripts" src="${site.url}" width="900" height="760"></iframe>`);
+    const game = page.frameLocator("iframe");
+    await game.locator(KEY).click();
+    assert.equal(await tacks(game), 1);
+    await page.keyboard.press("Space");
+    assert.equal(await tacks(game), 2);
+    await game.locator("[data-melody=bach]").click();
+    await page.keyboard.press("Space");
+    assert.equal(await tacks(game), 3);
+    assert.deepEqual(page.problems, []);
+    await page.context().close();
+  });
+
   play("it opens with a double-click, straight from disk", {
     address: pathToFileURL(path.join(ROOT, "index.html")).href,
   }, async (page) => {
