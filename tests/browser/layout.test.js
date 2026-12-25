@@ -271,7 +271,8 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
         assert.match(fonts[0].familyName, /^Space Grotesk/);
         assert.equal(fonts[0].isCustomFont, true, "the one in assets/fonts");
       }
-      assert.deepEqual(page.problems, []);
+      // With developer tools attached, Chromium mentions that a file on a disk cannot be installed as an app.
+      assert.deepEqual(page.problems.filter((problem) => !/file:.*manifest\.webmanifest/.test(problem)), []);
       await page.context().close();
     }
   });
