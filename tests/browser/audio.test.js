@@ -33,6 +33,34 @@ measured("a layer sounds on the very tap that earns it, even in the middle of a 
   gains.forEach((gain, i) => assert.ok(gain >= 3, `level ${i + 1} adds ${gain.toFixed(1)} dB at most`));
 });
 
+measured("the whole band can come in on any tap of any melody", async () => {
+  const silent = await page.evaluate((ids) => {
+    const found = [];
+    for (const id of ids) {
+      const melody = Tack.findMelody(id);
+      const context = new OfflineAudioContext(2, studio.RATE, studio.RATE);
+      Object.defineProperty(context, "state", { value: "running" });
+      const engine = new Tack.AudioEngine({ createContext: () => context });
+      engine.unlock();
+      const joining = (i, level) => {
+        engine.hush();
+        try {
+          engine.strike(melody, i, { level, period: 200 });
+        } catch (error) {
+          found.push(`${id} ${i}: ${error.message}`);
+        }
+        return engine.voices.length;
+      };
+      for (let i = 0; i <= melody.steps.length; i++) {
+        // Everything has a harmony on every tap but the canon, whose second line rests now and then.
+        if (joining(i, 4) <= joining(i, 3) && id !== "canon") found.push(`${id} ${i}: no harmony`);
+      }
+    }
+    return found;
+  }, IDS);
+  assert.deepEqual(silent, []);
+});
+
 measured("the key is heard within 2 ms of being pressed", async () => {
   const delays = await page.evaluate(async (ids) => {
     return Promise.all(ids.map(async (id) => {
