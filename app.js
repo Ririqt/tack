@@ -625,4 +625,9 @@
 
   paint();
   audio.prepare(melody);
+
+  // Keep a copy for playing offline. Only websites can, not a file on a disk.
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  }
 })();

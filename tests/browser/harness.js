@@ -1,6 +1,7 @@
 // Serves the game from disk and opens it in Chromium, with the autoplay rule
 // real visitors get. Tests are skipped when Playwright is not installed.
 "use strict";
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
@@ -41,30 +42,43 @@ function listen(unplug) {
 /** The key going down is the only sound of this length. */
 const isKeyDown = (sound) => sound.length !== null && Math.abs(sound.length - 0.045) < 0.001;
 
-function serve() {
+/** Behaves like GitHub Pages: a browser may use a file for ten minutes before asking again. */
+function serve(root) {
   const server = http.createServer((request, response) => {
+    if (server.silent) return; // connected, but nothing ever comes back
     const name = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
     if (name === "/blank") {
       response.writeHead(200, { "content-type": TYPES[".html"] }).end("<!DOCTYPE html><title>blank</title>");
       return;
     }
-    const file = path.join(ROOT, name === "/" ? "index.html" : path.normalize(name));
+    const file = path.join(root, name === "/" ? "index.html" : path.normalize(name));
     fs.readFile(file, (error, body) => {
-      if (error || !file.startsWith(ROOT)) response.writeHead(404).end("not found");
-      else response.writeHead(200, { "content-type": TYPES[path.extname(file)] || "text/plain" }).end(body);
+      if (error || !file.startsWith(root)) {
+        response.writeHead(404).end("not found");
+        return;
+      }
+      const etag = `"${crypto.createHash("sha1").update(body).digest("hex")}"`;
+      const type = TYPES[path.extname(file)] || "text/plain";
+      const unchanged = request.headers["if-none-match"] === etag;
+      response.writeHead(unchanged ? 304 : 200, { "content-type": type, "cache-control": "max-age=600", etag });
+      response.end(unchanged ? undefined : body);
     });
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-async function launch() {
-  const server = await serve();
+async function launch(root = ROOT) {
+  const server = await serve(root);
   const browser = await playwright.chromium.launch({ args: ["--autoplay-policy=document-user-activation-required"] });
   const url = `http://127.0.0.1:${server.address().port}/`;
 
   /** A fresh visitor. Page errors and console errors end up in `page.problems`. */
   async function page(options = {}) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      serviceWorkers: "block", // except in the tests about playing offline
+      ...options,
+    });
     const visit = await context.newPage();
     visit.setDefaultTimeout(3000); // the page is local, so anything slower is missing
     visit.problems = [];
@@ -99,9 +113,9 @@ async function launch() {
       }
       return visit;
     },
-    async stopServing() {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
+    /** The kind of bad connection that looks fine. */
+    stopAnswering() {
+      server.silent = true;
     },
     async close() {
       await browser.close();

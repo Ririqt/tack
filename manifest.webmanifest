@@ -1,0 +1,17 @@
+{
+  "name": "TACK, a one-key instrument",
+  "short_name": "TACK",
+  "description": "Every tap plays the next note of a melody, and an even beat brings in a band.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e8e2d7",
+  "theme_color": "#e8e2d7",
+  "categories": ["games", "music"],
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
