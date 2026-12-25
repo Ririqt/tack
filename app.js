@@ -72,6 +72,8 @@
   }
 
   const ticks = fill($("needle"), 2 * NEEDLE_REACH + 1);
+  ticks.forEach((tick, i) =>
+    tick.classList.toggle("is-tight", Math.abs(i - NEEDLE_REACH) * NEEDLE_STEP <= groove.RULES.tight));
   const bars = fill($("graph"), GRAPH_COLUMNS);
   const layers = [...$("layers").children];
   const [ghost, digits] = $("readout").children;
