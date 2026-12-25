@@ -610,6 +610,10 @@ body {
   box-shadow: inset 0 1px 0 var(--button-shine), 0 1px 0 var(--button-side);
 }
 
+.switches {
+  container-type: inline-size;
+}
+
 .switch {
   display: flex;
   align-items: center;
@@ -866,9 +870,10 @@ body {
   }
 }
 
-/* ---- Little height: the display on the left, the buttons on the right */
+/* ---- Little height: the display on the left, the buttons on the right.
+   Narrower than this, as when zoomed in a lot, it stays upright and scrolls. */
 
-@media (min-aspect-ratio: 4/3) and (max-height: 760px) {
+@media (min-width: 560px) and (min-aspect-ratio: 4/3) and (max-height: 760px) {
   :root {
     --key: clamp(84px, 20vh, 140px);
   }
@@ -908,7 +913,7 @@ body {
 }
 
 /* A phone, sideways. */
-@media (min-aspect-ratio: 4/3) and (max-height: 480px) {
+@media (min-width: 560px) and (min-aspect-ratio: 4/3) and (max-height: 480px) {
   :root {
     --desk-edge: 6px;
     --gap: 8px;
@@ -956,7 +961,7 @@ body {
 }
 
 /* The smallest phones, either way up. */
-@media (max-width: 340px), (max-width: 600px) and (min-aspect-ratio: 4/3) {
+@media (max-width: 340px), (min-width: 560px) and (max-width: 600px) and (min-aspect-ratio: 4/3) {
   .lcd-top {
     gap: 6px;
   }
@@ -972,6 +977,43 @@ body {
   .panel button {
     padding: 0 7px;
     letter-spacing: 0.02em;
+  }
+}
+
+/* A folded phone. */
+@media (max-width: 300px) {
+  :root {
+    --digits: 34px;
+    --lcd-room: 10px 9px 9px;
+  }
+
+  .telemetry {
+    min-width: 88px;
+  }
+
+  .telemetry > div {
+    gap: 4px;
+  }
+
+  .lcd-tag,
+  .layers li {
+    letter-spacing: 0;
+  }
+
+  .panel button {
+    padding: 0 4px;
+    letter-spacing: 0;
+  }
+
+  .switch {
+    gap: 4px;
+  }
+}
+
+/* The letters on REC, PLAY, CLR and SND need wide buttons. */
+@container (max-width: 359px) {
+  .shortcut {
+    display: none;
   }
 }
 
