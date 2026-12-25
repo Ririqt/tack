@@ -42,16 +42,19 @@ function listen(unplug) {
 /** The key going down is the only sound of this length. */
 const isKeyDown = (sound) => sound.length !== null && Math.abs(sound.length - 0.045) < 0.001;
 
-/** Behaves like GitHub Pages: a browser may use a file for ten minutes before asking again. */
+/** Behaves like GitHub Pages: the game is in a folder, and a browser may use a
+    file for ten minutes before asking again. */
+const FOLDER = "/tack/";
 function serve(root) {
   const server = http.createServer((request, response) => {
     if (server.silent) return; // connected, but nothing ever comes back
-    const name = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-    if (name === "/blank") {
+    const { pathname } = new URL(request.url, "http://localhost");
+    const name = pathname.startsWith(FOLDER) ? decodeURIComponent(pathname.slice(FOLDER.length)) : "not in the folder";
+    if (name === "blank") {
       response.writeHead(200, { "content-type": TYPES[".html"] }).end("<!DOCTYPE html><title>blank</title>");
       return;
     }
-    const file = path.join(root, name === "/" ? "index.html" : path.normalize(name));
+    const file = path.join(root, name || "index.html");
     fs.readFile(file, (error, body) => {
       if (error || !file.startsWith(root)) {
         response.writeHead(404).end("not found");
@@ -70,7 +73,7 @@ function serve(root) {
 async function launch(root = ROOT) {
   const server = await serve(root);
   const browser = await playwright.chromium.launch({ args: ["--autoplay-policy=document-user-activation-required"] });
-  const url = `http://127.0.0.1:${server.address().port}/`;
+  const url = `http://127.0.0.1:${server.address().port}${FOLDER}`;
 
   /** A fresh visitor. Page errors and console errors end up in `page.problems`. */
   async function page(options = {}) {

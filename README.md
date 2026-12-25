@@ -1,22 +1,77 @@
 # TACK
 
-A tactile spacebar & mouse tapper that turns every tap into the next note of a musical phrase.
+A one-key instrument. Every tap plays the next note of a melody, and if you keep an even beat a band joins in.
+
+Open `index.html` in a browser to play. There is nothing to install or build.
 
 ## How to play
 
-Open `index.html` in any modern browser—no build step or dependencies required.
+Tap the big key with the space bar, Enter, a mouse or a finger. You set the speed and TACK follows it. After a few even taps you hear a bass, then drums, chords and harmony; all four are in after about 30. A small slip won't cost you the band, but several in a row will, and so will a pause. The needle on the display shows whether each tap came early or late.
 
-- **Spacebar** or **Click / Tap** the keycap to tack and advance the melody
-- **Keys `1`–`4`** switch melody banks:
-  - `01 · SUNNY` — warm kalimba groove (F maj9)
-  - `02 · BACH` — plucked Prelude in C Major (BWV 846)
-  - `03 · LO-FI` — dusty electric piano chords (Eb maj9)
-  - `04 · POCKET` — upbeat analog synth-pop riff (C major)
-- **`M`** toggles sound
-- **`R`** resets the current session counter (your all-time best and lifetime total stay saved in `localStorage`)
+Tapping like this is never judged. For a grade, press REC. Your next tap starts the take, the melody plays through once, and one last tap lands on the closing chord. PLAY lets you hear the take again. If you haven't recorded that melody since opening the page, it plays your saved best.
 
-## Features
+The grade is for evenness, and speed doesn't count towards it. An average of 95 or more is an S, 88 an A, 78 a B, 62 a C, and anything lower a D. Your best grade for each melody is the green mark on its button, which gets stronger as the grade goes up.
 
-- Zero-dependency Web Audio API synthesizer with mechanical keyswitch transient, bass pulse on downbeats, filtered tape-slap echo, and dynamic percussion when your tapping tempo climbs
-- Key-repeat protection so every recorded tack is a real press
-- Live 16-step pitch sequencer, taps-per-second (TPS) meter, and milestone pips
+| Key | What it does |
+| --- | --- |
+| `Space` or `Enter` | Tap |
+| `1` to `8` | Choose a melody |
+| `R` | Record a take, or leave recording |
+| `P` | Play the take back, or stop it |
+| `C` | Clear the count and start the melody again |
+| `M` | Sound on or off |
+| `Esc` | Leave recording or playback |
+
+`Tab` and the arrow keys reach every button. The big key also takes presses from screen readers, switches and voice control.
+
+## Melodies
+
+| | Melody | Sound | Notes |
+| --- | --- | --- | --- |
+| 1 | Sunny, in F | Kalimba | 64 |
+| 2 | Prelude in C, Bach (BWV 846) | Plucked string | 288 |
+| 3 | Lo-fi, in E flat | Electric piano | 64 |
+| 4 | Pocket, in C | Synth | 64 |
+| 5 | Für Elise, Beethoven | Music box | 132 |
+| 6 | Moonlight Sonata, Beethoven | Felt piano | 96 |
+| 7 | Canon in D, Pachelbel | Harp | 96 |
+| 8 | Flight of the Bumblebee, Rimsky-Korsakov | Buzzing synth | 128 |
+
+The prelude is complete, with each figure played once where Bach repeats it. The other classical pieces are excerpts.
+
+## Phones
+
+If an iPhone makes no sound, check the mute switch on its side.
+
+When TACK is served from a website, the browser keeps a copy and the game opens without a connection from the second visit on. You can also add it to your home screen.
+
+Totals, best takes and settings stay in the browser you play in.
+
+## Working on it
+
+| File | What is in it |
+| --- | --- |
+| `groove.js` | Following the beat, the band's entrances and grades |
+| `melodies.js` | The eight melodies, written out as notes |
+| `audio.js` | All sound, made in the browser with Web Audio |
+| `store.js` | Saved progress |
+| `app.js` | Keys, buttons, display, recording and playback |
+| `sw.js` | Playing offline. A new file has to be added to its list |
+
+The rules, melodies and saved progress are tested with Node 21 or newer:
+
+```bash
+npm test
+```
+
+The browser tests play the real page in Chromium and need [Playwright](https://playwright.dev). They are skipped if it isn't installed.
+
+```bash
+npm install --no-save playwright && npx playwright install chromium
+```
+
+```bash
+npm run test:browser
+```
+
+The fonts, IBM Plex Mono and Space Grotesk, come under the SIL Open Font License. Their licences are in `assets/fonts/`.
