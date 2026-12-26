@@ -26,7 +26,7 @@ async function playable(page) {
     return [...document.fonts].map(({ status }) => status);
   });
   assert.deepEqual(fonts, ["loaded", "loaded", "loaded"]);
-  assert.equal(await page.locator(".pad").count(), 8);
+  assert.equal(await page.locator(".song").count(), 8);
   assert.notEqual(await page.locator(".chassis").evaluate((element) => getComputedStyle(element).borderRadius), "0px");
   assert.deepEqual(page.problems, []);
 }

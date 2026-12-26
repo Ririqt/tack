@@ -80,21 +80,24 @@
   let columns = [];
   let columnsShow = "";
 
-  const pads = melodies.map((tune) => {
-    const pad = document.createElement("button");
-    pad.type = "button";
-    pad.className = "pad";
-    pad.dataset.melody = tune.id;
-    pad.setAttribute("role", "radio");
-    for (const [name, text] of [["number", tune.code], ["name", tune.name.toUpperCase()], ["mark", ""]]) {
+  const songs = melodies.map((tune) => {
+    const song = document.createElement("button");
+    song.type = "button";
+    song.className = "song";
+    song.dataset.melody = tune.id;
+    song.setAttribute("role", "option");
+    for (const [name, text] of [["number", tune.code], ["title", tune.title], ["about", tune.subtitle], ["best", ""]]) {
       const part = document.createElement("span");
-      part.className = `pad-${name}`;
-      part.textContent = text;
-      pad.append(part);
+      part.className = `song-${name}`;
+      part.textContent = text.toUpperCase();
+      song.append(part);
     }
-    pad.addEventListener("click", () => choose(tune));
-    $("pads").append(pad);
-    return pad;
+    song.addEventListener("click", () => {
+      choose(tune);
+      say(`${tune.title}, ${tune.subtitle}`);
+    });
+    $("songs").append(song);
+    return song;
   });
 
   /** The mode under the playback, if there is one. */
@@ -108,10 +111,9 @@
   }
 
   function paint() {
-    const best = store.data.best[melody.id];
     set($("lcd"), "data-mode", mode);
     paintReadout();
-    write($("best-readout"), best ? `${best.grade} ${best.evenness.toFixed(1)}` : "--");
+    write($("best-readout"), bestOf(melody));
     write($("tps-readout"), (mode === "result" ? result.tps : speed()).toFixed(1));
     write($("note-readout"), view.note);
     write($("melody-title"), `${melody.code} · ${melody.title}`.toUpperCase());
@@ -126,7 +128,7 @@
     layers.forEach((layer, i) => layer.classList.toggle("is-on", i < view.level));
     paintNeedle();
     paintStrip();
-    paintPads();
+    paintSongs();
   }
 
   function paintReadout() {
@@ -190,14 +192,18 @@
     });
   }
 
-  function paintPads() {
+  const bestOf = (tune) => {
+    const best = store.data.best[tune.id];
+    return best ? `${best.grade} ${best.evenness.toFixed(1)}` : "--";
+  };
+
+  function paintSongs() {
     melodies.forEach((tune, i) => {
       const best = store.data.best[tune.id];
-      const about = tune.title === tune.name ? tune.subtitle : `${tune.title}, ${tune.subtitle}`;
-      set(pads[i], "aria-checked", tune === melody);
-      set(pads[i], "tabindex", tune === melody ? 0 : -1);
-      set(pads[i], "aria-label", `${tune.code} ${tune.name}: ${about}, ${best ? `best grade ${best.grade}` : "no grade yet"}`);
-      set(pads[i], "data-grade", best ? best.grade : "");
+      set(songs[i], "aria-selected", tune === melody);
+      set(songs[i], "tabindex", tune === melody ? 0 : -1);
+      set(songs[i], "aria-label", `${tune.code} ${tune.title}, ${tune.subtitle}, ${best ? `best grade ${best.grade}` : "no grade yet"}`);
+      write(songs[i].lastChild, bestOf(tune));
     });
   }
 
@@ -228,6 +234,7 @@
   // ---- Playing
 
   function tack(time) {
+    closeSongs();
     if (mode === "playing") {
       stopPlayback();
       audio.tick();
@@ -312,6 +319,7 @@
   }
 
   function restart() {
+    closeSongs();
     audio.hush();
     audio.tick();
     rewind();
@@ -323,6 +331,29 @@
     audio.prepare(tune);
     restart();
     saveSoon();
+  }
+
+  // ---- The song list, which takes over the display until something else is pressed
+
+  function toggleSongs() {
+    if (!$("songs").hidden) {
+      closeSongs();
+      return;
+    }
+    const list = $("songs");
+    const chosen = songs[melodies.indexOf(melody)];
+    list.hidden = false;
+    set($("btn-songs"), "aria-expanded", true);
+    list.scrollTop = chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2;
+    chosen.focus({ preventScroll: true });
+  }
+
+  function closeSongs() {
+    if ($("songs").hidden) return;
+    // Focus cannot stay on a song that is gone, and the next Space should play.
+    if ($("songs").contains(document.activeElement)) key.focus({ preventScroll: true });
+    $("songs").hidden = true;
+    set($("btn-songs"), "aria-expanded", false);
   }
 
   function clear() {
@@ -369,6 +400,7 @@
   }
 
   function togglePlayback() {
+    closeSongs();
     if (mode === "playing") {
       stopPlayback();
       return;
@@ -454,7 +486,8 @@
   }
 
   function escape() {
-    if (mode === "playing") stopPlayback();
+    if (!$("songs").hidden) closeSongs();
+    else if (mode === "playing") stopPlayback();
     else if (mode !== "free") toggleRecord();
   }
 
@@ -557,19 +590,23 @@
     window.focus(); // inside another page, that page would otherwise keep the keyboard
   });
 
-  $("pads").addEventListener("keydown", (event) => {
-    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (!by) return;
+  $("btn-songs").addEventListener("click", toggleSongs);
+  $("songs").addEventListener("keydown", (event) => {
+    const last = songs.length - 1;
+    const at = songs.indexOf(document.activeElement);
+    const to = {
+      ArrowDown: at === last ? 0 : at + 1, ArrowUp: at <= 0 ? last : at - 1, Home: 0, End: last,
+    }[event.key];
+    if (to === undefined) return;
     event.preventDefault();
-    const at = (melodies.indexOf(melody) + by + melodies.length) % melodies.length;
-    choose(melodies[at]);
-    pads[at].focus();
+    songs[to].focus();
   });
 
   const SHORTCUTS = {
     r: toggleRecord,
     p: togglePlayback,
     c: clear,
+    s: toggleSongs,
     m() {
       toggleSound();
       say(audio.enabled ? "Sound on" : "Sound off");
@@ -578,10 +615,9 @@
   };
 
   function chooseByNumber(number) {
-    const inPads = $("pads").contains(document.activeElement);
+    if (!melodies[number - 1]) return;
     choose(melodies[number - 1]);
-    if (inPads) pads[number - 1].focus();
-    else say(`${melody.title}, ${melody.subtitle}`);
+    say(`${melody.title}, ${melody.subtitle}`);
   }
 
   window.addEventListener("keydown", (event) => {
@@ -589,7 +625,7 @@
 
     if (event.code === "Space" || event.key === " " || event.key === "Enter") {
       const button = document.activeElement && document.activeElement.closest("button");
-      const presses = button && button !== key && !pads.includes(button);
+      const presses = button && button !== key;
       if (!presses || event.repeat) event.preventDefault();
       if (!presses && !event.repeat) press(event.code || event.key, timeOf(event));
       return;
@@ -598,7 +634,7 @@
     if (event.repeat) return;
     const typed = String(event.key).toLowerCase();
     const letter = /^[a-z]$/.test(typed) ? typed : String(event.code).replace("Key", "").toLowerCase();
-    const number = /^(?:Digit|Numpad)([1-8])$/.exec(event.code) || /^([1-8])$/.exec(typed);
+    const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code) || /^([1-9])$/.exec(typed);
     if (number) chooseByNumber(Number(number[1]));
     else if (SHORTCUTS[letter]) SHORTCUTS[letter]();
   });

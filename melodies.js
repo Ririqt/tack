@@ -1,5 +1,5 @@
 /* TACK-01 melodies
- * Eight tunes written out bar by bar with their bass, chords, harmony and
+ * Tunes written out bar by bar with their bass, chords, harmony and
  * drums, then unfolded once on load into one step per tap.
  *
  * How the strings read:
@@ -51,7 +51,7 @@
 
   const SONGS = [
     {
-      id: "sunny", name: "Sunny", title: "Sunny", subtitle: "F maj9",
+      id: "sunny", title: "Sunny", subtitle: "F maj9",
       voice: "kalimba", kit: "shaker", bar: 8, pulse: 4,
       tune: [
         "F4 A4 C5 E5 D5 C5 A4 G4",
@@ -73,7 +73,7 @@
       ending: { tune: "F4+A4+C5+F5", bass: "F2", chord: "A3 C4 F4", harmony: "F5", drums: "KH" },
     },
     {
-      id: "bach", name: "Bach", title: "Prelude in C", subtitle: "Bach",
+      id: "bach", title: "Prelude in C", subtitle: "Bach",
       voice: "string", kit: "brush", bar: 8, pulse: 4,
       tune: [
         ...PRELUDE.map(figure),
@@ -99,7 +99,7 @@
       ending: { tune: "C2+C3+E4+G4+C5", bass: "C2", chord: "E3 G3 C4", harmony: "E4", drums: "K" },
     },
     {
-      id: "lofi", name: "Lo-fi", title: "Lo-fi", subtitle: "Eb maj9",
+      id: "lofi", title: "Lo-fi", subtitle: "Eb maj9",
       voice: "piano", kit: "dusty", bar: 8, pulse: 4,
       tune: [
         "Eb4 G4 Bb4 D5 F5 D5 Bb4 G4",
@@ -124,7 +124,7 @@
       ending: { tune: "Eb4+G4+Bb4+D5", bass: "Eb2", chord: "G3 Bb3 F4", harmony: "G5", drums: "KH" },
     },
     {
-      id: "pocket", name: "Pocket", title: "Pocket", subtitle: "C pop",
+      id: "pocket", title: "Pocket", subtitle: "C pop",
       voice: "pulse", kit: "pop", bar: 8, pulse: 4,
       tune: [
         "C5 G4 E4 G4 C5 D5 E5 G5",
@@ -149,7 +149,7 @@
       ending: { tune: "C5+E5+G5", bass: "C2", chord: "G3 C4 E4", harmony: "C6", drums: "KSH" },
     },
     {
-      id: "elise", name: "Elise", title: "Für Elise", subtitle: "Beethoven",
+      id: "elise", title: "Für Elise", subtitle: "Beethoven",
       voice: "musicbox", kit: "brush", bar: 6, pulse: 6, pickup: "E5 D#5",
       tune: [
         "E5 D#5 E5 B4 D5 C5", "A4 E3 A3 C4 E4 A4", "B4 E3 G#3 E4 G#4 B4", "C5 E3 A3 E4 E5 D#5",
@@ -174,7 +174,7 @@
       ending: { tune: "A3+C4+E4+A4", bass: "A2", chord: "A3 C4 E4", harmony: "A5", drums: "K" },
     },
     {
-      id: "moon", name: "Moon", title: "Moonlight", subtitle: "Beethoven",
+      id: "moon", title: "Moonlight", subtitle: "Beethoven",
       voice: "felt", kit: "brush", bar: 12, pulse: 3,
       tune: [
         "G#3 C#4 E4 G#3 C#4 E4 G#3 C#4 E4 G#3 C#4 E4",
@@ -197,7 +197,7 @@
       ending: { tune: "G#3+B3+E4", bass: "E2", chord: "G#3 B3 E4", harmony: "E5", drums: "K" },
     },
     {
-      id: "canon", name: "Canon", title: "Canon in D", subtitle: "Pachelbel",
+      id: "canon", title: "Canon in D", subtitle: "Pachelbel",
       voice: "harp", kit: "brush", bar: 8, pulse: 4,
       tune: [
         "F#5 D5 A4 D5 E5 C#5 A4 C#5", "D5 B4 F#4 B4 C#5 A4 F#4 A4",
@@ -217,7 +217,7 @@
       ending: { tune: "F#4+A4+D5", bass: "D2", chord: "A3 D4 F#4", harmony: "F#5", drums: "K" },
     },
     {
-      id: "bee", name: "Bee", title: "Bumblebee", subtitle: "Rimsky-Korsakov",
+      id: "bee", title: "Bumblebee", subtitle: "Rimsky-Korsakov",
       voice: "buzz", kit: "train", bar: 8, pulse: 4,
       tune: [
         "E6 D#6 D6 C#6 D6 C#6 C6 B5", "C6 B5 A#5 A5 G#5 G5 F#5 F5",
@@ -310,7 +310,6 @@
     return {
       id: song.id,
       code: String(index + 1).padStart(2, "0"),
-      name: song.name,
       title: song.title,
       subtitle: song.subtitle,
       voice: song.voice,

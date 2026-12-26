@@ -20,7 +20,9 @@ const play = (name, options, body) => test(name, { timeout: 60000 }, async () =>
 
 const text = (page, selector) => page.locator(selector).textContent();
 const tacks = async (page) => Number(await text(page, "#readout"));
-const chosen = (page) => page.locator("[data-melody][aria-checked=true]").getAttribute("data-melody");
+const listed = (page) => page.locator("#songs").isVisible();
+const focused = (page) => page.evaluate(() => document.activeElement.dataset.melody || document.activeElement.id);
+const chosen = (page) => page.locator("[data-melody][aria-selected=true]").getAttribute("data-melody");
 const soundOn = async (page) => (await page.locator("#btn-sound").getAttribute("aria-pressed")) === "true";
 const pressed = (page) => page.locator(KEY).evaluate((key) => key.classList.contains("is-pressed"));
 const bandSize = (page) => page.locator("#layers .is-on").count();
@@ -172,7 +174,7 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await tacks(page), 3, "touching the mouse again gives Space back");
   });
 
-  play("number keys, clicks and arrows choose the melody", {}, async (page) => {
+  play("number keys choose one of the first songs straight away", {}, async (page) => {
     assert.equal(await chosen(page), "sunny");
     const names = [];
     for (const digit of "12345678") {
@@ -181,24 +183,82 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     }
     assert.deepEqual(names, ["sunny", "bach", "lofi", "pocket", "elise", "moon", "canon", "bee"]);
     assert.match(await text(page, "#melody-readout"), /08.*BUMBLEBEE.*RIMSKY-KORSAKOV/);
-
-    await page.locator("[data-melody=moon]").click();
-    assert.equal(await chosen(page), "moon");
-    await page.keyboard.press("Space");
-    assert.equal(await tacks(page), 1, "a clicked melody does not keep Space");
-
-    await tabTo(page, "[data-melody=moon]");
-    await page.keyboard.press("ArrowRight");
-    assert.equal(await chosen(page), "canon");
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-    assert.equal(await chosen(page), "sunny", "round the end");
-    await page.keyboard.press("ArrowLeft");
-    assert.equal(await chosen(page), "bee");
-    await page.keyboard.press("Space");
-    assert.equal(await tacks(page), 2, "Space plays the melody just chosen");
+    await page.keyboard.press("9");
+    assert.equal(await chosen(page), "bee", "there is no ninth yet");
+    await page.keyboard.press("s");
     await page.keyboard.press("2");
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.melody), "bach", "focus follows the choice");
+    assert.equal(await chosen(page), "bach");
+    assert.equal(await listed(page), false);
+  });
+
+  play("SONGS lists every song on the display, and a click picks one", {}, async (page) => {
+    assert.equal(await listed(page), false);
+    await page.locator("#btn-songs").click();
+    assert.equal(await listed(page), true);
+    assert.equal(await page.locator("#btn-songs").getAttribute("aria-expanded"), "true");
+    assert.equal(await page.locator("#readout").isVisible(), false, "the list has the display to itself");
+    assert.equal(await page.locator("#songs [data-melody]").count(), 8);
+    await page.locator("[data-melody=bee]").click(); // the last one, so this scrolls
+    assert.equal(await chosen(page), "bee");
+    assert.equal(await listed(page), false);
+    assert.equal(await page.locator("#readout").isVisible(), true);
+    await page.keyboard.press("Space");
+    assert.equal(await tacks(page), 1, "a clicked song does not keep Space");
+    await page.locator("#btn-songs").click();
+    const [row, list] = [await page.locator("[data-melody=bee]").boundingBox(), await page.locator("#songs").boundingBox()];
+    assert.ok(row.y >= list.y - 1 && row.y + row.height <= list.y + list.height + 1, "it opens at the chosen song");
+    await page.locator("#btn-songs").click();
+    assert.equal(await listed(page), false);
+    assert.equal(await tacks(page), 1, "looking and leaving changes nothing");
+  });
+
+  play("the list works by keyboard alone", {}, async (page) => {
+    await tabTo(page, "#btn-songs");
+    await page.keyboard.press("Enter");
+    assert.equal(await focused(page), "sunny");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await focused(page), "lofi");
+    assert.equal(await chosen(page), "sunny", "looking is not choosing");
+    await page.keyboard.press("Enter");
+    assert.equal(await chosen(page), "lofi");
+    assert.equal(await listed(page), false);
+    await page.keyboard.press("Space");
+    assert.equal(await tacks(page), 1, "the next Space plays");
+
+    await page.keyboard.press("s");
+    await page.keyboard.press("End");
+    assert.equal(await focused(page), "bee");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await focused(page), "sunny", "round the end");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Space");
+    assert.equal(await chosen(page), "bee");
+    await page.keyboard.press("s");
+    await page.keyboard.press("Escape");
+    assert.equal(await listed(page), false);
+    assert.equal(await chosen(page), "bee");
+    assert.equal(await tacks(page), 1, "Space in the list picks, and does not play");
+    await page.keyboard.press("Space");
+    assert.equal(await tacks(page), 2);
+  });
+
+  play("the big key and the other buttons put the list away", {}, async (page) => {
+    for (const act of [
+      () => page.locator(KEY).click(),
+      () => page.locator("#btn-rec").click(),
+      () => page.locator("#btn-play").click({ force: true }),
+      () => page.locator("#btn-clear").click(),
+    ]) {
+      if (!(await listed(page))) await page.locator("#btn-songs").click();
+      await act();
+      assert.equal(await listed(page), false);
+    }
+    await page.keyboard.press("Escape"); // leaves REC
+    await tap(page, 1);
+    await page.locator("#btn-songs").click();
+    await page.locator(KEY).click();
+    assert.equal(await tacks(page), 2, "the tap that puts it away counts");
   });
 
   play("the display follows the tune, page by page, and starts over at the end", {}, async (page) => {
@@ -404,6 +464,7 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await tacks(game), 1);
     await page.keyboard.press("Space");
     assert.equal(await tacks(game), 2);
+    await game.locator("#btn-songs").click();
     await game.locator("[data-melody=bach]").click();
     await page.keyboard.press("Space");
     assert.equal(await tacks(game), 3);

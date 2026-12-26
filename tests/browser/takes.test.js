@@ -87,13 +87,13 @@ describe("takes", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await text(page, "#tps-readout"), "5.0");
     assert.equal(await text(page, "#best-readout"), "S 100.0");
     assert.equal(await page.locator("#new-best").isVisible(), true);
-    assert.equal(await attribute(page, "[data-melody=sunny]", "data-grade"), "S");
+    assert.match(await text(page, "[data-melody=sunny] .song-best"), /^S \d/);
     assert.match(await attribute(page, "[data-melody=sunny]", "aria-label"), /grade S/);
 
     await page.reload();
     assert.equal(await mode(page), "free");
     assert.equal(await text(page, "#best-readout"), "S 100.0");
-    assert.equal(await attribute(page, "[data-melody=sunny]", "data-grade"), "S");
+    assert.match(await text(page, "[data-melody=sunny] .song-best"), /^S \d/);
     assert.match(await text(page, "#total-readout"), /TOTAL 65$/, "taps in a take count too");
   });
 
@@ -104,7 +104,7 @@ describe("takes", { skip: missing, concurrency: 4 }, () => {
     assert.match(await text(page, "#readout"), /^[BCD]$/);
     assert.equal(await text(page, "#best-readout"), "S 100.0");
     assert.equal(await page.locator("#new-best").isVisible(), false);
-    assert.equal(await attribute(page, "[data-melody=sunny]", "data-grade"), "S");
+    assert.match(await text(page, "[data-melody=sunny] .song-best"), /^S \d/);
   });
 
   play("the result shows where the taps were early and late", {}, async (page) => {

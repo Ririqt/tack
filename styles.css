@@ -62,12 +62,6 @@
   --button-edge: #cfc8ba;
   --button-side: #cbc3b5;
   --button-shine: rgba(255, 255, 255, 0.85);
-  --chosen: #23201c;
-  --chosen-edge: #181613;
-  --chosen-side: #141210;
-  --chosen-shine: rgba(255, 255, 255, 0.12);
-  --chosen-ink: #f7f3eb;
-  --chosen-number: #ee6b43;
 
   --accent: #d94e28;
   --accent-glow: rgba(217, 78, 40, 0.45);
@@ -88,18 +82,6 @@
 
   /* One mark per melody. Darker is better by day, brighter is better by night,
      and the chosen button is a piece of the other one. */
-  --mark-none: #d6d0c3;
-  --mark-d: #9be9a8;
-  --mark-c: #40c463;
-  --mark-b: #30a14e;
-  --mark-a: #216e39;
-  --mark-s: #175229;
-  --chosen-mark-none: #3b362f;
-  --chosen-mark-d: #23633a;
-  --chosen-mark-c: #2b8a48;
-  --chosen-mark-b: #3fb462;
-  --chosen-mark-a: #6fdc88;
-  --chosen-mark-s: #b9f8c4;
 
   --ui: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -141,12 +123,6 @@
     --button-edge: #1f1c1a;
     --button-side: #1b1917;
     --button-shine: rgba(255, 255, 255, 0.09);
-    --chosen: #ece5d8;
-    --chosen-edge: #f6f1e7;
-    --chosen-side: #a79f92;
-    --chosen-shine: rgba(255, 255, 255, 0.8);
-    --chosen-ink: #1f1d1a;
-    --chosen-number: #ad3814;
 
     --lamp-off: #26231f;
 
@@ -163,18 +139,6 @@
     --key-shadow: rgba(0, 0, 0, 0.5);
     --key-ink: #dcd3c5;
 
-    --mark-none: #2b2825;
-    --mark-d: #2f7a48;
-    --mark-c: #34a058;
-    --mark-b: #4bc26c;
-    --mark-a: #7ce394;
-    --mark-s: #c4fbcd;
-    --chosen-mark-none: #c9c1b2;
-    --chosen-mark-d: #86d996;
-    --chosen-mark-c: #40c463;
-    --chosen-mark-b: #30a14e;
-    --chosen-mark-a: #216e39;
-    --chosen-mark-s: #14491f;
   }
 }
 
@@ -185,10 +149,10 @@
   --gap: clamp(10px, 2.2vh, 18px);
   --digits: 54px;
   --ruler: 14px;
-  --strip: 44px;
+  --strip: 84px;
   --lcd-gap: 12px;
   --lcd-room: 15px 18px 13px;
-  --row: 52px;
+  --row: 46px;
   --row-gap: 8px;
   --key: clamp(84px, 14vh, 116px);
 }
@@ -564,6 +528,85 @@ body {
   text-overflow: ellipsis;
 }
 
+/* The song list lies over everything else on the display, which keeps its size. */
+.lcd-screen {
+  position: relative;
+}
+
+.lcd-screen:has(.songs:not([hidden])) > :not(.songs) {
+  visibility: hidden;
+}
+
+.songs {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--lcd-mid) transparent;
+}
+
+.song {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  font: inherit;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  color: var(--lcd-ink);
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.song + .song {
+  box-shadow: 0 -1px 0 var(--lcd-ghost);
+}
+
+.song-title {
+  font-size: 13px;
+}
+
+.song-about {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-weight: 500;
+}
+
+.song-about,
+.song-number {
+  color: var(--lcd-soft);
+}
+
+.song[aria-selected="true"],
+.song[aria-selected="true"] span {
+  color: var(--lcd-top);
+}
+
+.song[aria-selected="true"] {
+  background: var(--lcd-ink);
+}
+
+.song:focus-visible {
+  outline-color: var(--lcd-ink);
+  outline-offset: -2px;
+}
+
+.song[aria-selected="true"]:focus-visible {
+  outline-color: var(--lcd-top);
+  outline-offset: -4px;
+}
+
 /* Every tap redraws these two. On layers of their own they leave the rest of
    the page alone, which saves most of the painting. */
 .lcd-screen,
@@ -574,14 +617,12 @@ body {
 /* ---- The buttons */
 
 .panel,
-.switches,
-.pads {
+.switches {
   display: grid;
   gap: var(--row-gap);
 }
 
-.switches,
-.pads {
+.switches {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
@@ -601,12 +642,8 @@ body {
   transition: transform 60ms ease, box-shadow 60ms ease, background-color 120ms ease, color 120ms ease;
 }
 
-.panel button:active,
-.panel .pad[aria-checked="true"] {
-  transform: translateY(2px);
-}
-
 .panel button:active {
+  transform: translateY(2px);
   box-shadow: inset 0 1px 0 var(--button-shine), 0 1px 0 var(--button-side);
 }
 
@@ -618,9 +655,14 @@ body {
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 42px;
+  height: var(--row);
 }
 
+.switch.is-wide {
+  grid-column: 1 / -1;
+}
+
+.panel .switch[aria-expanded="true"],
 .panel .switch[aria-pressed="true"] {
   color: var(--ink);
 }
@@ -647,10 +689,19 @@ body {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
+.lamp.is-list {
+  width: 11px;
+  height: 9px;
+  border-radius: 0;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 22%, 0 22%, 0 39%, 100% 39%, 100% 61%, 0 61%, 0 78%, 100% 78%, 100% 100%, 0 100%);
+}
+
 [aria-disabled="true"] .lamp {
   background: var(--lamp-off);
 }
 
+[aria-expanded="true"] .lamp,
 [aria-pressed="true"] .lamp {
   background: var(--accent);
   box-shadow: 0 0 6px var(--accent-glow);
@@ -661,65 +712,14 @@ body {
   animation: blink 900ms steps(1) 8;
 }
 
-.pad {
-  display: grid;
-  grid-template: auto auto / 1fr auto;
-  align-content: center;
-  gap: 5px;
-  height: var(--row);
-  text-align: left;
-}
-
-.pad-number {
-  font: 500 11px/1 var(--mono);
-  letter-spacing: 0.02em;
-}
-
-.pad-mark {
-  grid-area: 1 / 2;
-  width: 11px;
-  height: 11px;
-  background: var(--mark-none);
-  border-radius: 2px;
-}
-
-.pad-name {
-  grid-area: 2 / 1 / auto / -1;
-  white-space: nowrap;
-}
-
-.pad[data-grade="D"] .pad-mark { background: var(--mark-d); }
-.pad[data-grade="C"] .pad-mark { background: var(--mark-c); }
-.pad[data-grade="B"] .pad-mark { background: var(--mark-b); }
-.pad[data-grade="A"] .pad-mark { background: var(--mark-a); }
-.pad[data-grade="S"] .pad-mark { background: var(--mark-s); }
-
-.panel .pad[aria-checked="true"] {
-  --mark-none: var(--chosen-mark-none);
-  --mark-d: var(--chosen-mark-d);
-  --mark-c: var(--chosen-mark-c);
-  --mark-b: var(--chosen-mark-b);
-  --mark-a: var(--chosen-mark-a);
-  --mark-s: var(--chosen-mark-s);
-  color: var(--chosen-ink);
-  background: var(--chosen);
-  border-color: var(--chosen-edge);
-  box-shadow: inset 0 1px 0 var(--chosen-shine), 0 1px 0 var(--chosen-side);
-}
-
-[aria-checked="true"] .pad-number {
-  color: var(--chosen-number);
-}
-
 @media (hover: hover) {
+  .song:not([aria-selected="true"]):hover {
+    background: var(--lcd-track);
+  }
+
   .panel button:hover {
     color: var(--ink);
     background: var(--button-hover);
-  }
-
-  .panel .pad[aria-checked="true"]:hover {
-    color: var(--chosen-ink);
-    background: var(--chosen);
   }
 }
 
@@ -833,7 +833,7 @@ body {
 
   .lcd-bezel {
     flex: 1 1 auto;
-    max-height: 260px;
+    max-height: 340px;
     padding: 5px;
   }
 
@@ -875,7 +875,8 @@ body {
 
 @media (min-width: 560px) and (min-aspect-ratio: 4/3) and (max-height: 760px) {
   :root {
-    --key: clamp(84px, 20vh, 140px);
+    --strip: 44px;
+    --key: clamp(84px, 24vh, 170px);
   }
 
   .chassis {
@@ -894,11 +895,9 @@ body {
 
   .panel {
     grid-area: panel;
-    grid-template-rows: 1fr 2fr;
   }
 
-  .switch,
-  .pad {
+  .switch {
     height: auto;
     min-height: 42px;
   }
@@ -1042,12 +1041,11 @@ body {
 @media (forced-colors: active) {
   .lcd-screen,
   .power-led,
-  .lamp,
-  .pad-mark {
+  .lamp {
     forced-color-adjust: none;
   }
 
-  .panel .pad[aria-checked="true"],
+  .panel .switch[aria-expanded="true"],
   .panel .switch[aria-pressed="true"] {
     border: 3px solid Highlight;
   }

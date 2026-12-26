@@ -5,7 +5,6 @@ const { pathToFileURL } = require("node:url");
 const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { launch, missing, ROOT } = require("./harness.js");
-const groove = require("../../groove.js");
 const { melodies } = require("../../melodies.js");
 
 // Computers, tablets and phones, without the space the browser's own bars take.
@@ -16,6 +15,7 @@ const SIZES = [
 ];
 // A laptop zoomed in to 125, 150, 200, 250, 300 and 400%, and a folded phone. Here the page may scroll, but only down.
 const ZOOMED = [[1093, 526], [911, 438], [683, 328], [640, 400], [546, 262], [455, 219], [341, 164], [320, 256], [280, 653]];
+const KEY = "#space-keycap";
 const TOUCH = { isMobile: true, hasTouch: true };
 const ofSize = ([width, height]) => ({ viewport: { width, height }, ...(width < 900 ? TOUCH : {}) });
 
@@ -41,6 +41,11 @@ async function everyMode(page, look) {
   await look("untouched");
   await page.keyboard.press("p");
   await look("a notice");
+  await page.keyboard.press("s");
+  await look("the song list");
+  await page.keyboard.press("End");
+  await look("the end of the song list");
+  await page.keyboard.press("Escape");
   await tap(35);
   await look("free, with the whole band");
   await page.keyboard.press("r");
@@ -63,7 +68,16 @@ function misfits({ width, height }) {
   if (page.scrollHeight > height) found.push(`the page is ${page.scrollHeight} high`);
 
   const name = (element) => element.id || element.dataset.melody || element.className;
+  // Songs that are scrolled away, or halfway there, are not looked at.
+  const list = document.querySelector("#songs").getBoundingClientRect();
+  const away = (element) => {
+    const song = element.closest(".song");
+    if (!song) return false;
+    const { top, bottom } = song.getBoundingClientRect();
+    return top < list.top - 0.5 || bottom > list.bottom + 0.5;
+  };
   for (const button of document.querySelectorAll("button")) {
+    if (!button.checkVisibility() || away(button)) continue;
     const box = button.getBoundingClientRect();
     if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) found.push(`${name(button)} is off the screen`);
     if (Math.min(box.width, box.height) < 40) found.push(`${name(button)} is ${box.width} by ${box.height}`);
@@ -74,7 +88,7 @@ function misfits({ width, height }) {
   const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const { data, parentElement: parent } = walker.currentNode;
-    if (!data.trim() || parent.closest(".unseen, noscript") || !parent.checkVisibility()) continue;
+    if (!data.trim() || parent.closest(".unseen, noscript") || !parent.checkVisibility({ visibilityProperty: true }) || away(parent)) continue;
     const range = document.createRange();
     range.selectNodeContents(walker.currentNode);
     const { left, right, top, bottom } = range.getBoundingClientRect();
@@ -83,7 +97,7 @@ function misfits({ width, height }) {
     for (let around = parent; around.id !== "lcd" && around !== document.body; around = around.parentElement) {
       if (getComputedStyle(around).overflowX === "visible") continue;
       const edge = around.getBoundingClientRect();
-      if (box.right > edge.right + 1 && parent.id !== "melody-subtitle") found.push(`"${data}" is cut off`);
+      if (box.right > edge.right + 1 && !parent.matches("#melody-subtitle, .song-about")) found.push(`"${data}" is cut off`);
       if (top < edge.top - 0.5 || bottom > edge.bottom + 0.5) found.push(`"${data}" loses its accents`);
       box.right = Math.min(box.right, edge.right);
     }
@@ -104,10 +118,13 @@ function misfits({ width, height }) {
 function wordsShown() {
   const dot = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
   const words = [];
+  const list = document.querySelector("#songs").getBoundingClientRect();
   const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const { data, parentElement: parent } = walker.currentNode;
-    if (!data.trim() || parent.closest(".unseen, .ghost, noscript") || !parent.checkVisibility()) continue;
+    if (!data.trim() || parent.closest(".unseen, .ghost, noscript") || !parent.checkVisibility({ visibilityProperty: true })) continue;
+    const song = parent.closest(".song");
+    if (song && (song.getBoundingClientRect().top < list.top - 0.5 || song.getBoundingClientRect().bottom > list.bottom + 0.5)) continue;
     const range = document.createRange();
     range.selectNodeContents(walker.currentNode);
     const { x, y, width, height } = range.getBoundingClientRect();
@@ -146,15 +163,6 @@ async function measure({ picture, words }) {
   canvas.drawImage(image, 0, 0, 40, 40); // small enough to average quickly
   const all = pixels({ x: 0, y: 0, width: 40, height: 40 }).map(luminance);
   return { contrast, brightness: all.reduce((a, b) => a + b, 0) / all.length };
-}
-
-/** An even beat with every other tap a little late: as late as this grade allows. */
-function tapsFor(grade, length) {
-  for (let late = 0; late < 200; late++) {
-    const taps = Array.from({ length: length + 1 }, (_, i) => 250 * i + (i % 2) * late);
-    if (groove.judge(taps).grade === grade) return taps;
-  }
-  throw new Error(`nothing earns ${grade}`);
 }
 
 // Each test has a page to itself, so a few can run at once.
@@ -203,7 +211,7 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
         const page = await site.game({ clock: true, setup: VETERAN, colorScheme, reducedMotion: "reduce", ...ofSize(size) });
         await everyMode(page, async (mode) => {
           const words = await page.evaluate(wordsShown);
-          assert.ok(words.length > 30, `only ${words.length} words`);
+          assert.ok(words.length > 15, `only ${words.length} words`);
           const veil = await page.addStyleTag({ content: "main * { color: transparent !important }" });
           const picture = (await page.screenshot()).toString("base64");
           await veil.evaluate((element) => element.remove());
@@ -218,35 +226,25 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
     }
   }
 
-  test("a better grade is a stronger mark, by day and by night", { timeout: 60000 }, async () => {
-    const grades = { sunny: "", lofi: "D", pocket: "C", elise: "B", moon: "A", canon: "S" };
-    const best = Object.fromEntries(melodies.filter(({ id }) => grades[id])
-      .map(({ id, steps }) => [id, tapsFor(grades[id], steps.length)]));
-    for (const colorScheme of ["light", "dark"]) {
-      const page = await site.game({
-        clock: true, colorScheme, reducedMotion: "reduce", setup: saved({ total: 1, melody: "bach", sound: true, best }),
+  test("the device stays the same with fifty songs, and the last one is in reach", { timeout: 60000 }, async () => {
+    for (const size of [[1280, 800], [390, 664], [667, 320]]) {
+      const page = await site.page({ ...ofSize(size), reducedMotion: "reduce" });
+      const shape = async () => JSON.stringify([
+        await page.locator(".chassis").boundingBox(), await page.locator("#lcd").boundingBox(), await page.locator(KEY).boundingBox(),
+      ]);
+      await page.goto(site.url);
+      const before = await shape();
+      await page.route("**/melodies.js", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: `${await response.text()}
+          for (let i = 9; i <= 50; i++) Tack.melodies.push({ ...Tack.melodies[i % 8], id: "more" + i, code: String(i).padStart(2, "0") });` });
       });
-      const strengths = (chosen) => page.evaluate(({ ids, choose }) => {
-        const dot = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
-        const luminance = (color) => {
-          dot.fillStyle = color;
-          dot.fillRect(0, 0, 1, 1);
-          const [r, g, b] = [...dot.getImageData(0, 0, 1, 1).data].map((c) => (c / 255) ** 2.2);
-          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        };
-        return ids.map((id) => {
-          const pad = document.querySelector(`[data-melody=${id}]`);
-          if (choose) pad.click();
-          const [mark, around] = [pad.querySelector(".pad-mark"), pad]
-            .map((element) => luminance(getComputedStyle(element).backgroundColor));
-          return (Math.max(mark, around) + 0.05) / (Math.min(mark, around) + 0.05);
-        });
-      }, { ids: Object.keys(grades).slice(1), choose: chosen });
-      for (const chosen of [false, true]) {
-        const steps = await strengths(chosen);
-        steps.forEach((step, i) => assert.ok(i === 0 || step > steps[i - 1] * 1.15, `${colorScheme}: ${steps}`));
-        assert.ok(steps[4] > 4.5, `${colorScheme}: ${steps}`);
-      }
+      await page.goto(site.url);
+      await page.locator("#btn-songs").click();
+      assert.equal(await page.locator("#songs [data-melody]").count(), 50);
+      assert.equal(await shape(), before, size.join("x"));
+      await page.locator("[data-melody=more50]").click();
+      assert.match(await page.locator("#melody-readout").textContent(), /^50/);
       await page.context().close();
     }
   });
@@ -271,8 +269,8 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
       await devtools.send("DOM.enable");
       await devtools.send("CSS.enable");
       const { root } = await devtools.send("DOM.getDocument");
-      const { nodeIds } = await devtools.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: ".pad-name, .switch-name" });
-      assert.equal(nodeIds.length, 12);
+      const { nodeIds } = await devtools.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: ".switch-name" });
+      assert.equal(nodeIds.length, 5);
       for (const nodeId of nodeIds) {
         const { fonts } = await devtools.send("CSS.getPlatformFontsForNode", { nodeId });
         assert.equal(fonts.length, 1);
@@ -295,7 +293,7 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
     };
     const computer = await words({});
     assert.match(computer.shown, /SPACE/);
-    assert.equal(computer.shortcuts, 4);
+    assert.equal(computer.shortcuts, 5);
     for (const size of [[390, 664], [844, 340]]) {
       const phone = await words(ofSize(size));
       assert.match(phone.shown, /TACK/);

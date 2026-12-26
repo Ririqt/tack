@@ -10,19 +10,22 @@ Tap the big key with the space bar, Enter, a mouse or a finger. You set the spee
 
 Tapping like this is never judged. For a grade, press REC. Your next tap starts the take, the melody plays through once, and one last tap lands on the closing chord. PLAY lets you hear the take again. If you haven't recorded that melody since opening the page, it plays your saved best.
 
-The grade is for evenness, and speed doesn't count towards it. An average of 95 or more is an S, 88 an A, 78 a B, 62 a C, and anything lower a D. Your best grade for each melody is the green mark on its button, which gets stronger as the grade goes up.
+The grade is for evenness, and speed doesn't count towards it. An average of 95 or more is an S, 88 an A, 78 a B, 62 a C, and anything lower a D. Your best grade for each song is shown in the song list.
+
+SONGS opens that list on the display. Scroll to a song and pick it, or start tapping to go back to the one you had.
 
 | Key | What it does |
 | --- | --- |
 | `Space` or `Enter` | Tap |
-| `1` to `8` | Choose a melody |
+| `S` | Open or close the song list |
+| `1` to `9` | Choose one of the first nine songs straight away |
 | `R` | Record a take, or leave recording |
 | `P` | Play the take back, or stop it |
 | `C` | Clear the count and start the melody again |
 | `M` | Sound on or off |
-| `Esc` | Leave recording or playback |
+| `Esc` | Close the song list, or leave recording or playback |
 
-`Tab` and the arrow keys reach every button. The big key also takes presses from screen readers, switches and voice control.
+`Tab` reaches every button, and in the song list the arrow keys, `Home` and `End` move while `Enter` picks. The big key also takes presses from screen readers, switches and voice control.
 
 ## Melodies
 
@@ -52,7 +55,7 @@ Totals, best takes and settings stay in the browser you play in.
 | File | What is in it |
 | --- | --- |
 | `groove.js` | Following the beat, the band's entrances and grades |
-| `melodies.js` | The eight melodies, written out as notes |
+| `melodies.js` | The songs, written out as notes. A song added to `SONGS` appears in the list by itself |
 | `audio.js` | All sound, made in the browser with Web Audio |
 | `store.js` | Saved progress |
 | `app.js` | Keys, buttons, display, recording and playback |

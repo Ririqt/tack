@@ -60,6 +60,9 @@
             <span id="melody-readout"><span id="melody-title"></span><span id="melody-subtitle"></span></span>
             <span id="total-readout"></span>
           </div>
+
+          <!-- One row per song, made by app.js. Covers the rest of the display while it is open. -->
+          <div class="songs" id="songs" role="listbox" aria-label="Songs" hidden></div>
         </div>
       </div>
 
@@ -77,9 +80,10 @@
           <button type="button" class="switch" id="btn-sound" aria-label="SND: sound" aria-keyshortcuts="M" title="Sound (M)">
             <span class="lamp"></span><span class="switch-name">SND</span><kbd class="shortcut">M</kbd>
           </button>
+          <button type="button" class="switch is-wide" id="btn-songs" aria-label="SONGS: choose a song" aria-haspopup="listbox" aria-expanded="false" aria-controls="songs" aria-keyshortcuts="S" title="Songs (S)">
+            <span class="lamp is-list"></span><span class="switch-name">SONGS</span><kbd class="shortcut">S</kbd>
+          </button>
         </div>
-        <!-- One button per melody, made by app.js -->
-        <div class="pads" id="pads" role="radiogroup" aria-label="Melody"></div>
       </div>
 
       <div class="key-well">
