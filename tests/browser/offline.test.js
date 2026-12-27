@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const { launch, missing, ROOT } = require("./harness.js");
 
 const count = async (page) => Number(await page.locator("#readout").textContent());
-const footer = (page) => page.locator("footer").textContent();
+const about = (page) => page.locator("#menu-about").textContent();
 
 /** Opens the game and waits until the browser has its copy. */
 async function firstVisit(site) {
@@ -19,6 +19,7 @@ async function firstVisit(site) {
 }
 
 async function playable(page) {
+  await page.locator("#menu-start").click();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Space");
   assert.equal(await count(page), 3);
   const fonts = await page.evaluate(async () => {
@@ -62,19 +63,19 @@ describe("offline", { skip: missing, concurrency: 4 }, () => {
   visiting("a changed file shows up on the next visit", async (site, root) => {
     try {
       const page = await firstVisit(site);
-      assert.match(await footer(page), /EVEN BEAT/);
+      assert.match(await about(page), /TINY BAND/);
       const change = (name, from, to) => {
         const file = path.join(root, name);
         const before = fs.readFileSync(file, "utf8");
         assert.ok(before.includes(from));
         fs.writeFileSync(file, before.replace(from, to));
       };
-      change("index.html", "KEEP AN EVEN BEAT", "A NEW VERSION");
+      change("index.html", "A TINY BAND", "A NEW VERSION");
       change("app.js", '"TACKS"', '"TOCKS"');
       for (const offline of [false, true]) {
         await page.context().setOffline(offline);
         await page.goto(site.url);
-        assert.match(await footer(page), /A NEW VERSION/);
+        assert.match(await about(page), /A NEW VERSION/);
         assert.equal(await page.locator("#readout-label").textContent(), "TOCKS");
         await playable(page);
       }

@@ -6,13 +6,14 @@
  *                     ▲                │                 │
  *                     └── too long ────┘ ◄──── tap ──────┘
  *
- * REC and Esc go back to free from anywhere. A take can be played back from any
+ * REC gets ready for a new take from anywhere, and pressed again before the first
+ * tap it goes back to free. Esc goes back to free from anywhere. A take can be played back from any
  * of these, which puts the display in "playing" and then back where it was.
  */
 (function () {
   "use strict";
 
-  const { groove, melodies, findMelody, createStore, AudioEngine } = window.Tack;
+  const { groove, melodies, findMelody, createStore, createBuddy, AudioEngine } = window.Tack;
 
   const NEEDLE_REACH = 10; // ticks on each side of the middle
   const NEEDLE_STEP = 0.03; // of a beat, for each tick
@@ -23,6 +24,20 @@
   const HANDS_KEEP_GOING = 900; // ms after a take in which taps do nothing
   const AHEAD = 150; // ms between placing a sound in playback and hearing it
   const LAST_CHORD = 1500; // ms it gets before playback ends
+  const LESSON_NOTES = 16; // in the lesson's own takes, which are much shorter than a song
+  const LESSON_BEAT = 300; // ms between taps when the character plays
+
+  // The line under the key: what to do now. At most 39 letters, or it wraps on small phones.
+  const HINTS = {
+    free: "KEEP AN EVEN BEAT AND THE BAND JOINS IN",
+    armed: "ANY SPEED IS FINE, JUST KEEP IT EVEN",
+    recording: "KEEP GOING TO THE END OF THE SONG",
+    playing: "TAP THE KEY TO STOP",
+    result: "TAP TO GO AGAIN, PLAY TO HEAR IT",
+  };
+  const NO_TAKE = "NO TAKE YET";
+  const HOW_TO_TAKE = "PRESS REC, THEN PLAY A WHOLE SONG";
+  const HOW_TO_CHOOSE = "TAP THE BIG KEY TO START";
 
   const $ = (id) => document.getElementById(id);
   const key = $("space-keycap");
@@ -52,6 +67,7 @@
   const latest = {}; // this visit's last take of each melody
   let watching = 0;
   let saving = 0;
+  let lesson = null; // the one going on, with its step and the taps made in that step
 
   // What the display is showing about the last tap.
   const view = { index: -1, note: "--", level: 0, offset: null, before: null, evenness: null, left: 0, notice: "" };
@@ -113,6 +129,7 @@
   function paint() {
     set($("lcd"), "data-mode", mode);
     paintReadout();
+    paintHint();
     write($("best-readout"), bestOf(melody));
     write($("tps-readout"), (mode === "result" ? result.tps : speed()).toFixed(1));
     write($("note-readout"), view.note);
@@ -121,7 +138,7 @@
     write($("total-readout"), mode === "recording" || mode === "playing"
       ? `LEFT ${view.left}`
       : `TOTAL ${store.data.total.toLocaleString("en-US")}`);
-    set($("btn-rec"), "aria-pressed", settled() !== "free");
+    set($("btn-rec"), "aria-pressed", mode === "armed" || mode === "recording");
     set($("btn-play"), "aria-pressed", mode === "playing");
     set($("btn-play"), "aria-disabled", !takeToPlay());
     set($("btn-sound"), "aria-pressed", audio.enabled);
@@ -129,6 +146,14 @@
     paintNeedle();
     paintStrip();
     paintSongs();
+    followLesson();
+  }
+
+  function paintHint() {
+    write($("hint"), !$("menu").hidden ? HOW_TO_CHOOSE
+      : lesson ? `LESSON ${lesson.at + 1} OF ${LESSON.length}`
+      : view.notice === NO_TAKE && mode === "free" ? HOW_TO_TAKE
+      : HINTS[mode]);
   }
 
   function paintReadout() {
@@ -234,6 +259,16 @@
   // ---- Playing
 
   function tack(time) {
+    if (!$("menu").hidden) {
+      (menuChoice === $("menu-learn") ? startLesson : justPlay)();
+      return;
+    }
+    if (lesson && LESSON[lesson.at].use !== key) {
+      audio.tick();
+      // Hands that are still going after the take are not a mistake.
+      if (mode !== "result" || time - result.ended >= HANDS_KEEP_GOING) nudge();
+      return;
+    }
     closeSongs();
     if (mode === "playing") {
       stopPlayback();
@@ -246,7 +281,7 @@
     }
     if (mode === "armed" || mode === "result") {
       mode = "recording";
-      take = groove.createTake(melody.steps.length);
+      take = groove.createTake(lesson ? LESSON_NOTES : melody.steps.length);
       view.offset = null;
     }
 
@@ -254,6 +289,7 @@
     audio.strike(melody, beat.index, beat);
     next = (beat.index + 1) % melody.steps.length;
     session += 1;
+    if (lesson) lesson.taps += 1;
     store.data.total += 1;
     if (mode === "free" && session % CHIME_EVERY === 0) audio.chime(melody);
 
@@ -336,6 +372,8 @@
   // ---- The song list, which takes over the display until something else is pressed
 
   function toggleSongs() {
+    if (!mayUse($("btn-songs"))) return;
+    if (lesson) endLesson();
     if (!$("songs").hidden) {
       closeSongs();
       return;
@@ -357,6 +395,7 @@
   }
 
   function clear() {
+    if (!mayUse($("btn-clear"))) return;
     session = 0;
     restart();
     say("Cleared");
@@ -376,30 +415,38 @@
 
   // ---- Takes
 
+  /** Gets ready for a take, or stops waiting for one. Pressed during a take, it starts over. */
   function toggleRecord() {
-    const on = settled() === "free";
+    if (!mayUse($("btn-rec"))) return;
+    setRecord(mode !== "armed");
+  }
+
+  function setRecord(on) {
+    const dropped = mode === "recording";
     restart();
     mode = on ? "armed" : "free";
     paint();
+    if (dropped) notice("TAKE DROPPED");
     // After pressing REC with Space, the next Space should be the first tap, not REC again.
     if (on && document.activeElement === $("btn-rec")) key.focus();
-    say(on ? "Ready. Your first tap starts the take." : "Recording off");
+    say((dropped ? "Take dropped. " : "") + (on ? "Ready. Your first tap starts the take." : "Recording off"));
   }
 
   function finish(time) {
     result = { ...take.result(), ended: time };
-    result.isBest = store.addTake(melody.id, result);
+    result.isBest = !lesson && store.addTake(melody.id, result);
     latest[melody.id] = result;
     clearInterval(watching);
     watching = 0;
     mode = "result";
     paintGraph(result);
-    if (result.isBest) audio.chime(melody, audio.now + 0.6);
+    if (result.isBest || lesson) audio.chime(melody, audio.now + 0.6);
     save();
-    say(`Grade ${result.grade}. Evenness ${result.evenness}, ${result.tps.toFixed(1)} taps a second.${result.isBest ? " New best." : ""}`);
+    if (!lesson) say(`Grade ${result.grade}. Evenness ${result.evenness}, ${result.tps.toFixed(1)} taps a second.${result.isBest ? " New best." : ""}`);
   }
 
   function togglePlayback() {
+    if (!mayUse($("btn-play"))) return;
     closeSongs();
     if (mode === "playing") {
       stopPlayback();
@@ -410,8 +457,8 @@
       say(recorded === latest[melody.id] ? "Playing your last take" : "Playing your best take");
       startPlayback(recorded.taps);
     } else {
-      notice("NO TAKE YET");
-      say("No take to play yet. Record one first.");
+      notice(NO_TAKE);
+      say("No take to play yet. Press REC, then play a whole song.");
     }
   }
 
@@ -486,9 +533,173 @@
   }
 
   function escape() {
-    if (!$("songs").hidden) closeSongs();
+    if (!$("menu").hidden) justPlay();
+    else if (lesson) endLesson();
+    else if (!$("songs").hidden) closeSongs();
     else if (mode === "playing") stopPlayback();
-    else if (mode !== "free") toggleRecord();
+    else if (mode !== "free") setRecord(false);
+  }
+
+  // ---- The menu, which is on the display when the page opens
+
+  const menuBuddy = createBuddy($("menu-buddy"));
+  let menuChoice = $("menu-learn"); // what the big key presses
+
+  function mark(choice) {
+    menuChoice = choice;
+    for (const button of [$("menu-learn"), $("menu-start")]) button.classList.toggle("is-marked", button === choice);
+  }
+
+  function openMenu() {
+    if (lesson) endLesson();
+    else if (mode !== "free") setRecord(false);
+    closeSongs();
+    write($("menu-title"), store.data.met ? "WELCOME BACK!" : "WELCOME TO TACK");
+    mark(store.data.met ? $("menu-start") : $("menu-learn"));
+    $("menu").hidden = false;
+    menuBuddy.set("wave");
+    key.classList.add("is-wanted");
+    paintHint();
+  }
+
+  function closeMenu() {
+    if ($("menu").hidden) return;
+    if ($("menu").contains(document.activeElement)) key.focus({ preventScroll: true });
+    $("menu").hidden = true;
+    menuBuddy.set(null);
+    key.classList.remove("is-wanted");
+    store.data.met = true;
+    saveSoon();
+    paint();
+  }
+
+  function justPlay() {
+    closeMenu();
+    audio.tick();
+    say(byTouch ? "Tap to play." : "Press Space or the big key to play.");
+  }
+
+  // ---- The lesson. Each step points at one thing, and is over once that has been used.
+
+  const coachBuddy = createBuddy($("coach-buddy"));
+  const byTouch = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const theKey = byTouch ? "THE BIG KEY" : "SPACE OR THE BIG KEY";
+  const toGo = (count) => `${count} MORE ${count === 1 ? "TAP" : "TAPS"}`;
+
+  const LESSON = [
+    {
+      use: key, pose: "happy",
+      text: () => "WATCH ME FIRST! ONE KEY PLAYS THE WHOLE TUNE.",
+      over: () => mode !== "playing",
+    },
+    {
+      use: key, pose: "down",
+      text: () => (lesson.taps ? `NICE! ${toGo(4 - lesson.taps)}.` : `YOUR TURN! TAP ${theKey}.`),
+      over: () => lesson.taps >= 4,
+    },
+    {
+      use: key, pose: "down",
+      text: () => (view.level ? "THERE'S THE BASS! KEEP GOING FOR THE DRUMS."
+        : "NOW TAP STEADILY, LIKE A CLOCK. THE BAND JOINS IN."),
+      over: () => view.level >= 2 || lesson.taps >= 30, // nobody should get stuck here
+    },
+    {
+      use: $("btn-rec"), pose: "up",
+      text: () => "GREAT! NOW PRESS REC TO RECORD YOURSELF.",
+      over: () => mode === "armed",
+    },
+    {
+      use: key, pose: "down",
+      text: () => (mode === "recording" ? `KEEP IT EVEN. ${toGo(view.left)}.`
+        : `TAP ${LESSON_NOTES + 1} TIMES. YOUR FIRST TAP STARTS IT.`),
+      over: () => mode === "result",
+    },
+    {
+      use: $("btn-play"), pose: "up",
+      text: () => `${{ S: "WOW, AN S! THAT'S THE TOP GRADE.", A: "AN A! SO CLOSE TO THE TOP, AN S." }[result.grade]
+        || "GOOD FIRST TRY! EVEN TAPS EARN AN S."} PRESS PLAY TO HEAR IT.`,
+      over: () => mode === "playing",
+    },
+    {
+      use: key, pose: "happy",
+      text: () => "THAT'S YOU PLAYING!",
+      over: () => mode !== "playing",
+    },
+    {
+      use: $("btn-songs"), pose: "up", skip: "DONE",
+      text: () => "THAT'S ALL! PRESS SONGS TO PICK A TUNE, OR DONE TO PLAY.",
+      over: () => false,
+    },
+  ];
+
+  function startLesson() {
+    closeMenu();
+    lesson = { at: 0, taps: 0, before: latest[melody.id], starting: true };
+    startPlayback(Array.from({ length: LESSON_NOTES }, (_, i) => i * LESSON_BEAT));
+    lesson.starting = false;
+    session = 0;
+    showStep();
+  }
+
+  /** Called whenever anything has changed. */
+  function followLesson() {
+    if (!lesson || lesson.starting) return;
+    if (LESSON[lesson.at].over()) {
+      lesson.at += 1;
+      lesson.taps = 0;
+      showStep();
+    } else {
+      write($("coach-text"), LESSON[lesson.at].text());
+    }
+  }
+
+  function showStep() {
+    const step = LESSON[lesson.at];
+    write($("coach-text"), step.text());
+    write($("coach-skip").firstChild, step.skip || "SKIP");
+    coachBuddy.set(step.pose);
+    $("coach").hidden = false;
+    for (const button of document.querySelectorAll(".chassis .is-wanted")) button.classList.remove("is-wanted");
+    step.use.classList.add("is-wanted");
+    // What the card covers cannot be pressed, or reached with Tab.
+    const [covered, inside] = step.use === key ? [$("switches"), $("panel")] : [key, $("key-well")];
+    for (const part of [$("switches"), key]) part.inert = part === covered;
+    if ($("coach").parentElement !== inside) inside.append($("coach"));
+    $("coach").dataset.use = step.use.id;
+    paintHint();
+    say(step.text());
+  }
+
+  function endLesson() {
+    const { before } = lesson;
+    for (const part of [$("switches"), key]) part.inert = false;
+    if ($("coach").contains(document.activeElement)) key.focus({ preventScroll: true });
+    lesson = null;
+    // The short take was only for practice.
+    if (before) latest[melody.id] = before;
+    else delete latest[melody.id];
+    coachBuddy.set(null);
+    $("coach").hidden = true;
+    for (const button of document.querySelectorAll(".chassis .is-wanted")) button.classList.remove("is-wanted");
+    session = 0;
+    restart();
+    mode = "free";
+    paint();
+  }
+
+  /** Whether a button does its work now. In the lesson only the one pointed at does. */
+  function mayUse(button) {
+    closeMenu();
+    if (!lesson || LESSON[lesson.at].use === button) return true;
+    nudge();
+    return false;
+  }
+
+  function nudge() {
+    const coach = $("coach");
+    coach.classList.remove("is-nudged");
+    void coach.offsetWidth; // starts the shake again
+    coach.classList.add("is-nudged");
   }
 
   // ---- Saving, once the player pauses or leaves
@@ -591,6 +802,10 @@
   });
 
   $("btn-songs").addEventListener("click", toggleSongs);
+  $("btn-menu").addEventListener("click", openMenu);
+  $("menu-learn").addEventListener("click", startLesson);
+  $("menu-start").addEventListener("click", justPlay);
+  $("coach-skip").addEventListener("click", endLesson);
   $("songs").addEventListener("keydown", (event) => {
     const last = songs.length - 1;
     const at = songs.indexOf(document.activeElement);
@@ -607,6 +822,7 @@
     p: togglePlayback,
     c: clear,
     s: toggleSongs,
+    h: openMenu,
     m() {
       toggleSound();
       say(audio.enabled ? "Sound on" : "Sound off");
@@ -615,7 +831,8 @@
   };
 
   function chooseByNumber(number) {
-    if (!melodies[number - 1]) return;
+    if (!melodies[number - 1] || !mayUse($("btn-songs"))) return;
+    if (lesson) endLesson();
     choose(melodies[number - 1]);
     say(`${melody.title}, ${melody.subtitle}`);
   }
@@ -632,6 +849,12 @@
     }
 
     if (event.repeat) return;
+    if (!$("menu").hidden && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      mark(menuChoice === $("menu-learn") ? $("menu-start") : $("menu-learn"));
+      if ($("menu").contains(document.activeElement)) menuChoice.focus();
+      return;
+    }
     const typed = String(event.key).toLowerCase();
     const letter = /^[a-z]$/.test(typed) ? typed : String(event.code).replace("Key", "").toLowerCase();
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code) || /^([1-9])$/.exec(typed);
@@ -663,6 +886,7 @@
   });
 
   paint();
+  openMenu();
   audio.prepare(melody);
 
   /** For playing offline. */

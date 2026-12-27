@@ -39,6 +39,20 @@ function listen(unplug) {
     };
   }
 }
+
+/** Runs in the page before the game does: chooses JUST PLAY as soon as there is a
+    menu. This is not a visitor's touch, so it must not wake the sound card. */
+function passMenu() {
+  document.addEventListener("DOMContentLoaded", () => {
+    const start = document.getElementById("menu-start");
+    if (!start) return;
+    const { AudioContext } = window;
+    window.AudioContext = undefined;
+    start.click();
+    window.AudioContext = AudioContext;
+  });
+}
+
 /** The key going down is the only sound of this length. */
 const isKeyDown = (sound) => sound.length !== null && Math.abs(sound.length - 0.045) < 0.001;
 
@@ -99,11 +113,13 @@ async function launch(root = ROOT) {
     /**
      * The game. `setup` runs in the page before anything else does. With
      * `clock`, time stands still except when the test calls `page.clock.runFor`.
+     * The menu is closed first, without a gesture, unless the test is about it.
      */
-    async game({ clock = false, setup, address = url, ...options } = {}) {
+    async game({ clock = false, menu = false, setup, address = url, ...options } = {}) {
       const visit = await page(options);
       if (setup) await visit.addInitScript(setup);
       else await visit.addInitScript(listen, clock);
+      if (!menu) await visit.addInitScript(passMenu);
       if (clock) await visit.clock.install({ time: 0 });
       await visit.goto(address);
       if (clock) await visit.clock.pauseAt(1000);
@@ -130,4 +146,4 @@ async function launch(root = ROOT) {
   };
 }
 
-module.exports = { ROOT, IDS, isKeyDown, launch, missing: playwright ? false : "Playwright is not installed" };
+module.exports = { ROOT, IDS, isKeyDown, passMenu, launch, missing: playwright ? false : "Playwright is not installed" };

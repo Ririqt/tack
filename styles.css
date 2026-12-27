@@ -42,6 +42,12 @@
   --case-near-shadow: rgba(38, 32, 24, 0.12);
   --ink: #1f1d1a;
   --ink-soft: #625b51;
+  --ink-off: #716a5e;
+
+  --card-top: #cdd3c0;
+  --card-base: #c2c9b4;
+  --card-ink: #1f261b;
+  --card-line: rgba(31, 38, 27, 0.48);
   --hole: rgba(31, 29, 26, 0.42);
 
   --recess: #cfc8ba;
@@ -103,6 +109,13 @@
     --case-near-shadow: rgba(0, 0, 0, 0.45);
     --ink: #efe8dc;
     --ink-soft: #b9b0a1;
+    --ink-off: #b2a99a;
+
+    /* Too large to be lit up in a dark room. */
+    --card-top: #2f3429;
+    --card-base: #282d23;
+    --card-ink: #cdd3c0;
+    --card-line: rgba(205, 211, 192, 0.4);
     --hole: rgba(0, 0, 0, 0.5);
 
     --recess: #1b1917;
@@ -204,6 +217,7 @@ body {
 }
 
 .chassis {
+  position: relative;
   width: 100%;
   max-width: 520px;
   display: flex;
@@ -255,8 +269,33 @@ body {
   color: var(--ink-soft);
 }
 
+/* Two small buttons that are taller than they look, for fingers. */
+.menu-button,
+#coach-skip {
+  appearance: none;
+  display: grid;
+  align-items: center;
+  height: 40px;
+  padding: 0;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.menu-button {
+  margin: 0 5px 0 auto;
+  color: var(--ink-soft);
+}
+
+.menu-button span {
+  padding: 4px 7px;
+  border: 1px solid var(--button-edge);
+  border-radius: 6px;
+}
+
 .speaker {
-  margin-left: auto;
   width: 77px;
   height: 14px;
   background: radial-gradient(circle at 50% 50%, var(--hole) 1.25px, transparent 1.75px) 0 0 / 7px 7px;
@@ -533,7 +572,8 @@ body {
   position: relative;
 }
 
-.lcd-screen:has(.songs:not([hidden])) > :not(.songs) {
+.lcd-screen:has(.songs:not([hidden])) > :not(.songs),
+.lcd-screen:has(.menu:not([hidden])) > :not(.menu) {
   visibility: hidden;
 }
 
@@ -607,6 +647,106 @@ body {
   outline-offset: -4px;
 }
 
+/* The menu lies there in the same way. */
+.menu {
+  position: absolute;
+  inset: var(--lcd-room);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu p,
+.coach p {
+  margin: 0;
+}
+
+.menu-hello {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 5%, 24px);
+}
+
+.buddy {
+  flex: none;
+  display: block;
+}
+
+.buddy svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* As big as fits, whatever the height of the display. */
+.menu .buddy {
+  position: relative;
+  align-self: stretch;
+  width: 38%;
+  max-width: 150px;
+}
+
+.menu .buddy svg {
+  position: absolute;
+  inset: 0;
+}
+
+.menu-hello p {
+  flex: 0 1 200px;
+  display: grid;
+  gap: 9px;
+}
+
+#menu-title {
+  font-size: clamp(17px, 5.4vw, 25px);
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+
+#menu-about {
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: var(--lcd-soft);
+}
+
+.menu-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.menu-choices button {
+  appearance: none;
+  margin: 0;
+  font: 600 12px/1 var(--mono);
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--lcd-ink);
+  background: var(--lcd-track);
+  border: 1px solid var(--lcd-mid);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.menu-choices button {
+  height: 40px;
+  padding: 0 4px;
+}
+
+.menu-choices .is-marked {
+  color: var(--lcd-top);
+  background: var(--lcd-ink);
+  border-color: var(--lcd-ink);
+}
+
+.menu-choices button:focus-visible,
+.coach button:focus-visible {
+  outline-color: var(--lcd-ink);
+}
+
 /* Every tap redraws these two. On layers of their own they leave the rest of
    the page alone, which saves most of the painting. */
 .lcd-screen,
@@ -626,7 +766,7 @@ body {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.panel button {
+.switches button {
   appearance: none;
   min-width: 0;
   margin: 0;
@@ -642,9 +782,15 @@ body {
   transition: transform 60ms ease, box-shadow 60ms ease, background-color 120ms ease, color 120ms ease;
 }
 
-.panel button:active {
+.switches button:active {
   transform: translateY(2px);
   box-shadow: inset 0 1px 0 var(--button-shine), 0 1px 0 var(--button-side);
+}
+
+/* PLAY with no take to play: its name is faded. It stands as high as the others,
+   because a button that lies lower looks stuck. */
+.switches button[aria-disabled="true"] {
+  color: var(--ink-off);
 }
 
 .switches {
@@ -662,8 +808,8 @@ body {
   grid-column: 1 / -1;
 }
 
-.panel .switch[aria-expanded="true"],
-.panel .switch[aria-pressed="true"] {
+.switches .switch[aria-expanded="true"],
+.switches .switch[aria-pressed="true"] {
   color: var(--ink);
 }
 
@@ -717,9 +863,168 @@ body {
     background: var(--lcd-track);
   }
 
-  .panel button:hover {
+  .switches button:not([aria-disabled="true"]):hover {
     color: var(--ink);
     background: var(--button-hover);
+  }
+}
+
+/* ---- The lesson: a card from the display, laid over the part of the case that
+   is not needed, with a corner towards the part that is. app.js puts it inside
+   the part it covers. */
+
+.panel,
+.key-well {
+  position: relative;
+}
+
+.coach {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  container-type: size;
+  font: 600 13px/1.35 var(--mono);
+  color: var(--card-ink);
+  background: linear-gradient(180deg, var(--card-top), var(--card-base));
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--card-line), 0 4px 12px -2px var(--key-shadow);
+}
+
+.panel .coach {
+  bottom: -3px; /* the edge the buttons stand on */
+}
+
+.coach::before {
+  content: "";
+  position: absolute;
+  left: var(--at, 50%);
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  background: var(--card-top);
+  transform: rotate(45deg);
+}
+
+.panel .coach::before {
+  bottom: -7px;
+  background: var(--card-base);
+}
+
+.key-well .coach::before {
+  top: -7px;
+}
+
+/* Where the buttons are, seen from the key. */
+.coach[data-use="btn-rec"] {
+  --at: 12.5%;
+}
+
+.coach[data-use="btn-play"] {
+  --at: 37.5%;
+}
+
+.coach-card {
+  height: 100%;
+  display: grid;
+  grid-template: 1fr auto / auto 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 10px 8px 12px;
+}
+
+.coach .buddy {
+  grid-row: 1 / 3;
+  width: 72px;
+  height: 68px;
+}
+
+#coach-skip {
+  position: relative;
+  justify-self: end;
+  margin: -14px 0 -7px;
+  font-size: 12px;
+  color: inherit;
+}
+
+#coach-skip span {
+  padding: 6px 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 4px;
+}
+
+@container (max-width: 300px) {
+  .coach-card {
+    gap: 2px 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .coach .buddy {
+    width: 54px;
+    height: 51px;
+  }
+}
+
+/* On an upright phone there is room for a big one. */
+@container (min-height: 220px) {
+  .coach-card {
+    grid-template: auto auto 1fr / 1fr;
+    justify-items: center;
+    gap: 14px;
+    padding: 24px 18px 14px;
+    font-size: 15px;
+    text-align: center;
+  }
+
+  .coach .buddy {
+    grid-row: auto;
+    width: 126px;
+    height: 119px;
+  }
+
+  #coach-skip {
+    justify-self: center;
+    align-self: end;
+    margin: 0;
+  }
+
+  #coach-skip span {
+    padding: 11px 20px;
+  }
+}
+
+.coach.is-nudged {
+  animation: nudge 260ms ease;
+}
+
+@keyframes nudge {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+/* What to press now. */
+.is-wanted::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 3px solid var(--accent);
+  border-radius: 13px;
+  pointer-events: none;
+  animation: wanted 900ms ease-in-out infinite alternate;
+}
+
+.switches .is-wanted {
+  position: relative;
+}
+
+@keyframes wanted {
+  to {
+    opacity: 0.25;
   }
 }
 
@@ -754,6 +1059,14 @@ body {
   box-shadow: 0 1px 0 var(--key-side), 0 2px 4px var(--key-shadow);
 }
 
+/* Keeps the pointer on the key while the key sinks away from it. */
+.space-keycap::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0 auto;
+  height: 4px;
+}
+
 .keycap-top {
   position: absolute;
   inset: 4px 5px 8px;
@@ -782,6 +1095,20 @@ body {
   margin-left: -17px;
   background: var(--accent);
   border-radius: 99px;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+/* Under the pointer the key gives a little, and its mark lights up. */
+@media (hover: hover) and (pointer: fine) {
+  .space-keycap:hover:not(.is-pressed) {
+    transform: translateY(2px);
+    box-shadow: 0 5px 0 var(--key-side), 0 7px 11px var(--key-shadow);
+  }
+
+  .space-keycap:hover .keycap-homing {
+    transform: scaleX(1.7);
+    box-shadow: 0 0 8px 1px var(--accent-glow);
+  }
 }
 
 .faceplate-footer {
@@ -852,7 +1179,7 @@ body {
     letter-spacing: 0.03em;
   }
 
-  .panel button {
+  .switches button {
     padding: 0 9px;
     letter-spacing: 0.05em;
   }
@@ -863,10 +1190,6 @@ body {
     --gap: 10px;
     --row: 43px;
     --row-gap: 6px;
-  }
-
-  .faceplate-footer {
-    display: none;
   }
 }
 
@@ -909,6 +1232,19 @@ body {
   .faceplate-footer {
     grid-area: foot;
   }
+
+  /* The buttons are on the right half here. */
+  .coach[data-use="btn-rec"] {
+    --at: 56%;
+  }
+
+  .coach[data-use="btn-play"] {
+    --at: 69%;
+  }
+
+  .coach[data-use="btn-songs"] {
+    --at: 75%;
+  }
 }
 
 /* A phone, sideways. */
@@ -931,7 +1267,7 @@ body {
 
   .chassis {
     max-width: none;
-    grid-template: "lcd head" auto "lcd panel" auto "key key" 1fr / 1fr 1fr;
+    grid-template: "lcd head" auto "lcd panel" auto "key key" 1fr "foot foot" auto / 1fr 1fr;
     padding: 9px 12px;
     border-radius: 18px;
   }
@@ -945,7 +1281,7 @@ body {
     letter-spacing: 0.03em;
   }
 
-  .panel button {
+  .switches button {
     padding: 0 9px;
     letter-spacing: 0.05em;
   }
@@ -953,14 +1289,15 @@ body {
   .key-well {
     padding: 6px 8px 13px;
   }
-
-  .faceplate-footer {
-    display: none;
-  }
 }
 
 /* The smallest phones, either way up. */
 @media (max-width: 340px), (min-width: 560px) and (max-width: 600px) and (min-aspect-ratio: 4/3) {
+  .menu-choices button {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+
   .lcd-top {
     gap: 6px;
   }
@@ -969,11 +1306,12 @@ body {
     min-width: 100px;
   }
 
-  .lcd-foot {
+  .lcd-foot,
+  .faceplate-footer {
     letter-spacing: 0;
   }
 
-  .panel button {
+  .switches button {
     padding: 0 7px;
     letter-spacing: 0.02em;
   }
@@ -999,13 +1337,17 @@ body {
     letter-spacing: 0;
   }
 
-  .panel button {
+  .switches button {
     padding: 0 4px;
     letter-spacing: 0;
   }
 
   .switch {
     gap: 4px;
+  }
+
+  .faceplate-footer {
+    font-size: 10px;
   }
 }
 
@@ -1045,8 +1387,12 @@ body {
     forced-color-adjust: none;
   }
 
-  .panel .switch[aria-expanded="true"],
-  .panel .switch[aria-pressed="true"] {
+  .switches .switch[aria-expanded="true"],
+  .switches .switch[aria-pressed="true"] {
     border: 3px solid Highlight;
+  }
+
+  .switches button[aria-disabled="true"] {
+    color: GrayText;
   }
 }

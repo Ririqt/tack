@@ -20,6 +20,7 @@
         <span class="power-led" id="power-led" aria-hidden="true"></span>
         <h1 class="brand-title">TACK</h1>
         <span class="brand-model">01</span>
+        <button type="button" class="menu-button" id="btn-menu" aria-keyshortcuts="H" title="Menu (H)"><span>MENU</span></button>
         <span class="speaker" aria-hidden="true"></span>
       </header>
 
@@ -63,11 +64,23 @@
 
           <!-- One row per song, made by app.js. Covers the rest of the display while it is open. -->
           <div class="songs" id="songs" role="listbox" aria-label="Songs" hidden></div>
+
+          <!-- The first thing on the display. The big key presses the marked choice. -->
+          <div class="menu" id="menu" role="group" aria-label="Menu" hidden>
+            <div class="menu-hello">
+              <span class="buddy" id="menu-buddy"></span>
+              <p><span id="menu-title">WELCOME TO TACK</span><span id="menu-about">A TINY BAND YOU PLAY WITH ONE KEY</span></p>
+            </div>
+            <div class="menu-choices">
+              <button type="button" id="menu-learn">SHOW ME HOW</button>
+              <button type="button" id="menu-start">JUST PLAY</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="switches" role="group" aria-label="Controls">
+      <div class="panel" id="panel">
+        <div class="switches" id="switches" role="group" aria-label="Controls">
           <button type="button" class="switch" id="btn-rec" aria-label="REC: record a take" aria-keyshortcuts="R" title="Record (R)">
             <span class="lamp"></span><span class="switch-name">REC</span><kbd class="shortcut">R</kbd>
           </button>
@@ -86,7 +99,7 @@
         </div>
       </div>
 
-      <div class="key-well">
+      <div class="key-well" id="key-well">
         <button type="button" class="space-keycap" id="space-keycap" aria-label="Tack: play the next note">
           <span class="keycap-top">
             <span class="keycap-legend is-key-name">SPACE</span>
@@ -96,7 +109,16 @@
         </button>
       </div>
 
-      <footer class="faceplate-footer">KEEP AN EVEN BEAT AND THE BAND JOINS IN</footer>
+      <!-- The lesson. It moves to the part of the case that is not needed right now, and covers it. -->
+      <div class="coach" id="coach" role="group" aria-label="Lesson" hidden>
+        <div class="coach-card">
+          <span class="buddy" id="coach-buddy"></span>
+          <p id="coach-text"></p>
+          <button type="button" id="coach-skip"><span>SKIP</span></button>
+        </div>
+      </div>
+
+      <footer class="faceplate-footer" id="hint">KEEP AN EVEN BEAT AND THE BAND JOINS IN</footer>
       <p class="unseen" id="status" role="status"></p>
       <noscript>TACK makes its sounds with JavaScript, which is switched off here.</noscript>
     </div>
@@ -106,6 +128,7 @@
   <script src="melodies.js"></script>
   <script src="store.js"></script>
   <script src="audio.js"></script>
+  <script src="buddy.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

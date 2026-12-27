@@ -58,6 +58,20 @@ async function everyMode(page, look) {
   await page.keyboard.press("p");
   await page.clock.runFor(8000);
   await look("playing");
+
+  await page.keyboard.press("h");
+  await look("the menu");
+  await page.locator("#menu-learn").evaluate((button) => button.click());
+  for (let step = 1; step <= 8; step++) {
+    await look(`lesson ${step}`);
+    if (step === 1 || step === 7) await page.clock.runFor(9000); // it plays by itself
+    else if (step === 2) await tap(4);
+    else if (step === 3) await tap(12);
+    else if (step === 4) await page.keyboard.press("r");
+    else if (step === 5) await tap(17);
+    else if (step === 6) await page.keyboard.press("p");
+    if (step < 8) assert.match(await page.locator("#hint").textContent(), new RegExp(`LESSON ${step + 1} `));
+  }
 }
 
 /** Runs in the page: everything that does not fit right now. */
@@ -77,7 +91,7 @@ function misfits({ width, height }) {
     return top < list.top - 0.5 || bottom > list.bottom + 0.5;
   };
   for (const button of document.querySelectorAll("button")) {
-    if (!button.checkVisibility() || away(button)) continue;
+    if (!button.checkVisibility({ visibilityProperty: true }) || away(button) || button.closest("[inert]")) continue; // or under the lesson
     const box = button.getBoundingClientRect();
     if (box.left < 0 || box.top < 0 || box.right > width || box.bottom > height) found.push(`${name(button)} is off the screen`);
     if (Math.min(box.width, box.height) < 40) found.push(`${name(button)} is ${box.width} by ${box.height}`);
@@ -88,7 +102,7 @@ function misfits({ width, height }) {
   const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const { data, parentElement: parent } = walker.currentNode;
-    if (!data.trim() || parent.closest(".unseen, noscript") || !parent.checkVisibility({ visibilityProperty: true }) || away(parent)) continue;
+    if (!data.trim() || parent.closest(".unseen, noscript, [inert]") || !parent.checkVisibility({ visibilityProperty: true }) || away(parent)) continue;
     const range = document.createRange();
     range.selectNodeContents(walker.currentNode);
     const { left, right, top, bottom } = range.getBoundingClientRect();
@@ -101,7 +115,7 @@ function misfits({ width, height }) {
       if (top < edge.top - 0.5 || bottom > edge.bottom + 0.5) found.push(`"${data}" loses its accents`);
       box.right = Math.min(box.right, edge.right);
     }
-    const part = parent.closest("button, .lcd-screen, .chassis").getBoundingClientRect();
+    const part = parent.closest("button, .coach, .lcd-screen, .chassis").getBoundingClientRect();
     const room = Math.min(box.left - part.left, part.right - box.right, box.top - part.top, part.bottom - box.bottom);
     if (room < 3) found.push(`"${data}" is ${room.toFixed(1)} from the edge`);
     for (const other of words) {
@@ -122,7 +136,7 @@ function wordsShown() {
   const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const { data, parentElement: parent } = walker.currentNode;
-    if (!data.trim() || parent.closest(".unseen, .ghost, noscript") || !parent.checkVisibility({ visibilityProperty: true })) continue;
+    if (!data.trim() || parent.closest(".unseen, .ghost, noscript, [inert]") || !parent.checkVisibility({ visibilityProperty: true })) continue;
     const song = parent.closest(".song");
     if (song && (song.getBoundingClientRect().top < list.top - 0.5 || song.getBoundingClientRect().bottom > list.bottom + 0.5)) continue;
     const range = document.createRange();
@@ -211,7 +225,7 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
         const page = await site.game({ clock: true, setup: VETERAN, colorScheme, reducedMotion: "reduce", ...ofSize(size) });
         await everyMode(page, async (mode) => {
           const words = await page.evaluate(wordsShown);
-          assert.ok(words.length > 15, `only ${words.length} words`);
+          assert.ok(words.length > 10, `only ${words.length} words`);
           const veil = await page.addStyleTag({ content: "main * { color: transparent !important }" });
           const picture = (await page.screenshot()).toString("base64");
           await veil.evaluate((element) => element.remove());

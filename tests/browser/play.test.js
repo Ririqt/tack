@@ -460,6 +460,7 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     // What sites that host small games do: scripts are allowed, and little else.
     await page.setContent(`<iframe sandbox="allow-scripts" src="${site.url}" width="900" height="760"></iframe>`);
     const game = page.frameLocator("iframe");
+    await game.locator("#menu-start").click();
     await game.locator(KEY).click();
     assert.equal(await tacks(game), 1);
     await page.keyboard.press("Space");

@@ -8,7 +8,7 @@ const { even, person } = require("./tapper.js");
 const melodies = [{ id: "sunny", steps: Array(8) }, { id: "bach", steps: Array(12) }];
 const steady = judge(even(9, 300));
 const shaky = judge(person(9, 300, 0.12, 4).map((ms, _, all) => ms - all[0]));
-const fresh = { total: 0, melody: "sunny", sound: true, best: {} };
+const fresh = { total: 0, melody: "sunny", sound: true, met: false, best: {} };
 
 /** localStorage as browsers have it: strings only, null for a missing key. */
 function memory(contents = {}) {
@@ -27,7 +27,7 @@ test("carries over what the first version saved", () => {
   const old = memory({
     "tack01.totalTacks": "1234", "tack01.activeBank": "bach", "tack01.soundEnabled": "false", "tack01.bestScore": "99",
   });
-  assert.deepEqual(createStore(old, melodies).data, { total: 1234, melody: "bach", sound: false, best: {} });
+  assert.deepEqual(createStore(old, melodies).data, { total: 1234, melody: "bach", sound: false, met: false, best: {} });
 });
 
 test("everything comes back on the next visit, including the take itself", () => {
@@ -38,7 +38,17 @@ test("everything comes back on the next visit, including the take itself", () =>
   store.data.sound = false;
   store.addTake("sunny", shaky);
   store.save();
-  assert.deepEqual(createStore(storage, melodies).data, { total: 42, melody: "bach", sound: false, best: { sunny: shaky } });
+  assert.deepEqual(createStore(storage, melodies).data, { total: 42, melody: "bach", sound: false, met: false, best: { sunny: shaky } });
+});
+
+test("remembers who has been past the menu", () => {
+  const storage = memory();
+  const store = createStore(storage, melodies);
+  store.data.met = true;
+  store.save();
+  assert.equal(createStore(storage, melodies).data.met, true);
+  const odd = memory({ "tack.save": JSON.stringify({ ...fresh, met: "yes" }) });
+  assert.equal(createStore(odd, melodies).data.met, false);
 });
 
 test("only a better take replaces the best", () => {
@@ -53,7 +63,7 @@ test("only a better take replaces the best", () => {
 
 test("damaged saves are repaired instead of breaking the game", () => {
   const good = { total: 7, melody: "bach", sound: false, best: { sunny: steady.taps } };
-  const kept = { total: 7, melody: "bach", sound: false, best: { sunny: steady } };
+  const kept = { total: 7, melody: "bach", sound: false, met: false, best: { sunny: steady } };
   const saved = (changes) => JSON.stringify({ ...good, ...changes });
   const cases = [
     ["intact", saved({}), kept],

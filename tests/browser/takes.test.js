@@ -52,6 +52,7 @@ describe("takes", { skip: missing, concurrency: 4 }, () => {
 
   play("record with nothing but Tab and Space", {}, async (page) => {
     for (const enters of ["Space", "Enter"]) {
+      await page.keyboard.press("Tab"); // MENU
       await page.keyboard.press("Tab");
       assert.equal(await page.evaluate(() => document.activeElement.id), "btn-rec");
       await page.keyboard.press(enters);
@@ -144,7 +145,23 @@ describe("takes", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await text(page, "#note-readout"), "F4", "from the top");
   });
 
-  play("R, REC and Esc leave from anywhere", {}, async (page) => {
+  play("R and REC pressed during a take start it over, and say so", {}, async (page) => {
+    for (const how of [() => page.keyboard.press("r"), () => page.locator("#btn-rec").click()]) {
+      await page.keyboard.press("r");
+      await tap(page, 5);
+      await how();
+      assert.equal(await mode(page), "armed");
+      assert.equal(await text(page, "#readout-label"), "TAKE DROPPED");
+      assert.equal(await attribute(page, "#btn-rec", "aria-pressed"), "true");
+      await page.keyboard.press("Escape");
+    }
+    await record(page);
+    assert.equal(await attribute(page, "#btn-rec", "aria-pressed"), "false", "the light is out once the take is over");
+    await page.keyboard.press("r");
+    assert.equal(await mode(page), "armed", "and REC gets ready for another");
+  });
+
+  play("R, REC and Esc leave recording, and Esc does so from anywhere", {}, async (page) => {
     const leave = async (how) => {
       await how();
       assert.equal(await mode(page), "free");
@@ -155,10 +172,10 @@ describe("takes", { skip: missing, concurrency: 4 }, () => {
     for (const how of [byKey, byButton, byEscape]) {
       await page.keyboard.press("r");
       await leave(how);
-      await page.keyboard.press("r");
-      await tap(page, 5);
-      await leave(how);
     }
+    await page.keyboard.press("r");
+    await tap(page, 5);
+    await leave(byEscape);
     await record(page);
     await leave(byEscape);
     await leave(byEscape);

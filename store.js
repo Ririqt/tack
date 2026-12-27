@@ -57,6 +57,7 @@
         total: wholeNumber(saved.total),
         melody: melodies.some(({ id }) => id === saved.melody) ? saved.melody : melodies[0].id,
         sound: typeof saved.sound === "boolean" ? saved.sound : true,
+        met: saved.met === true, // has been past the menu before
         best,
       };
     }

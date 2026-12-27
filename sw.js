@@ -17,6 +17,7 @@ const FILES = [
   "melodies.js",
   "store.js",
   "audio.js",
+  "buddy.js",
   "app.js",
   "manifest.webmanifest",
   "assets/fonts/ibm-plex-mono-500.woff2",

@@ -6,6 +6,8 @@ Open `index.html` in a browser to play. There is nothing to install or build.
 
 ## How to play
 
+The game opens on a menu. SHOW ME HOW is a short lesson: a small thumbtack plays first, then points at what to press while you try it. JUST PLAY goes straight to the instrument. The big key picks the marked one, which is the lesson on your first visit and playing after that. MENU brings it back.
+
 Tap the big key with the space bar, Enter, a mouse or a finger. You set the speed and TACK follows it. After a few even taps you hear a bass, then drums, chords and harmony; all four are in after about 30. A small slip won't cost you the band, but several in a row will, and so will a pause. The needle on the display shows whether each tap came early or late.
 
 Tapping like this is never judged. For a grade, press REC. Your next tap starts the take, the melody plays through once, and one last tap lands on the closing chord. PLAY lets you hear the take again. If you haven't recorded that melody since opening the page, it plays your saved best.
@@ -19,11 +21,12 @@ SONGS opens that list on the display. Scroll to a song and pick it, or start tap
 | `Space` or `Enter` | Tap |
 | `S` | Open or close the song list |
 | `1` to `9` | Choose one of the first nine songs straight away |
-| `R` | Record a take, or leave recording |
+| `R` | Record a take. During a take, start it over; before its first tap, leave recording |
 | `P` | Play the take back, or stop it |
 | `C` | Clear the count and start the melody again |
 | `M` | Sound on or off |
-| `Esc` | Close the song list, or leave recording or playback |
+| `H` | Open the menu |
+| `Esc` | Close the menu or the song list, or leave the lesson, recording or playback |
 
 `Tab` reaches every button, and in the song list the arrow keys, `Home` and `End` move while `Enter` picks. The big key also takes presses from screen readers, switches and voice control.
 
@@ -58,7 +61,8 @@ Totals, best takes and settings stay in the browser you play in.
 | `melodies.js` | The songs, written out as notes. A song added to `SONGS` appears in the list by itself |
 | `audio.js` | All sound, made in the browser with Web Audio |
 | `store.js` | Saved progress |
-| `app.js` | Keys, buttons, display, recording and playback |
+| `buddy.js` | The thumbtack character, drawn in pixels |
+| `app.js` | Keys, buttons, display, recording, playback, the menu and the lesson |
 | `sw.js` | Playing offline. A new file has to be added to its list |
 
 The rules, melodies and saved progress are tested with Node 21 or newer:
