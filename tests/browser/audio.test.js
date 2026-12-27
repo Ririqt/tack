@@ -334,6 +334,71 @@ measured("ready waits for the sound to start, but not for ever", async () => {
   assert.ok(waits.already < 20 && waits.none < 20);
 });
 
+measured("a phone on silent still plays, because the game says it is music", async () => {
+  const types = await page.evaluate(() => {
+    const session = { type: "auto" };
+    Object.defineProperty(navigator, "audioSession", { value: session, configurable: true });
+    const seen = [];
+    const createContext = () => {
+      seen.push(session.type);
+      return new AudioContext();
+    };
+    const muted = new Tack.AudioEngine({ createContext });
+    muted.enabled = false;
+    muted.unlock();
+    const untouched = session.type;
+    const engine = new Tack.AudioEngine({ createContext });
+    engine.unlock();
+    delete navigator.audioSession;
+    return { untouched, seen };
+  });
+  assert.deepEqual(types, { untouched: "auto", seen: ["playback"] });
+});
+
+measured("sound that got stuck is started afresh by the next taps", async () => {
+  const out = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const made = [];
+    const fake = { state: "running", time: null };
+    const createContext = () => {
+      const context = new AudioContext();
+      if (made.length === 0) {
+        Object.defineProperty(context, "state", { get: () => fake.state });
+        Object.defineProperty(context, "currentTime", { get: () => (fake.time === null ? performance.now() / 1000 : fake.time) });
+        context.resume = () => new Promise(() => {}); // never answers
+      }
+      made.push(context);
+      return context;
+    };
+    const taps = async (engine, times) => {
+      for (let i = 0; i < times; i++) {
+        engine.unlock();
+        engine.strike(Tack.findMelody("sunny"), i, { level: 4, period: 250 });
+        await wait(300);
+      }
+    };
+    const run = async (break_) => {
+      made.length = 0;
+      Object.assign(fake, { state: "running", time: null });
+      const engine = new Tack.AudioEngine({ createContext });
+      await taps(engine, 4);
+      const healthy = made.length;
+      break_();
+      await taps(engine, 6);
+      return { healthy, made: made.length, moving: engine.ctx === made[made.length - 1] && engine.running, closed: made[0].state };
+    };
+    return {
+      frozen: await run(() => (fake.time = 5)), // says it is running, but its clock stands still
+      refused: await run(() => (fake.state = "interrupted")),
+    };
+  });
+  for (const [name, { healthy, made, moving }] of Object.entries(out)) {
+    assert.equal(healthy, 1, `${name}: working sound is left alone`);
+    assert.equal(made, 2, `${name}: one new start is enough`);
+    assert.equal(moving, true, name);
+  }
+});
+
 measured("a browser without Web Audio gets silence, not errors", async () => {
   const running = await page.evaluate(() => {
     const engine = new Tack.AudioEngine({ createContext: () => null });

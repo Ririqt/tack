@@ -44,7 +44,7 @@ The prelude is complete, with each figure played once where Bach repeats it. The
 
 ## Phones
 
-If an iPhone makes no sound, check the mute switch on its side.
+If a phone makes no sound, turn up its media volume while the game is open, and check that SND is lit. On an iPhone older than iOS 16.4, the silent switch also mutes the game.
 
 When TACK is served from a website, the browser keeps a copy and the game opens without a connection from the second visit on. You can also add it to your home screen.
 

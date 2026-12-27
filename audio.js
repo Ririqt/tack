@@ -78,6 +78,8 @@
 
   const DEFAULT_BEAT = 0.25; // seconds, until the player has set one
   const WAIT_AT_MOST = 1000; // ms a tap may wait for the browser to allow sound
+  const STUCK_AFTER = 900; // ms without a sign of life
+  const REOPEN_EVERY = 5000; // ms, in case there is no sound card at all
   const MOST_VOICES = 16;
 
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
@@ -303,6 +305,16 @@
     return null;
   }
 
+  /** iPhones treat a page's sounds like a ringtone, which the silent switch
+      turns off. As playback they are treated like music. Others ignore this. */
+  function playLikeMusic() {
+    try {
+      if (root.navigator.audioSession) root.navigator.audioSession.type = "playback";
+    } catch (_) {
+      // Then the silent switch wins.
+    }
+  }
+
   function openContext() {
     const Context = root.AudioContext || root.webkitAudioContext;
     return Context ? new Context() : null;
@@ -319,6 +331,8 @@
       this.waiting = null; // the latest tap made before sound was allowed
       this.airless = false; // the room is shut after a hush
       this.sleeping = 0;
+      this.pulse = null; // the last sign of life from the sound card
+      this.reopened = -Infinity;
       this.worked = new Map(); // sounds made ahead of time, as plain samples
       this.buffers = new Map(); // the same once the browser has them
       this.preparing = null;
@@ -349,8 +363,35 @@
     unlock() {
       if (!this.enabled) return;
       clearTimeout(this.sleeping);
+      if (this.ctx && this.stuck()) this.close();
       if (!this.ctx) this.open();
       if (this.ctx && this.ctx.state !== "running") Promise.resolve(this.ctx.resume()).catch(() => {});
+    }
+
+    /** After a call or a locked screen, phones can leave sound refusing to start,
+        or claiming to run while its clock stands still. */
+    stuck() {
+      const at = performance.now();
+      const { running, now: time } = this;
+      const last = this.pulse;
+      if (!last || last.running !== running || (running && last.time !== time)) {
+        this.pulse = { running, time, at };
+        return false;
+      }
+      return at - last.at > STUCK_AFTER && at - this.reopened > REOPEN_EVERY;
+    }
+
+    /** Gives up on this connection to the sound card; the next open() makes another. */
+    close() {
+      const old = this.ctx;
+      old.onstatechange = null;
+      Promise.resolve(old.close()).catch(() => {});
+      this.ctx = this.pulse = null;
+      this.reopened = performance.now();
+      this.voices = [];
+      this.held = {};
+      this.level = 0;
+      this.airless = false;
     }
 
     /** Resolves once sound comes out, or soon enough if it never will. */
@@ -450,6 +491,7 @@
     // ---- The mixing desk
 
     open() {
+      playLikeMusic();
       try {
         this.ctx = this.createContext();
       } catch (_) {
