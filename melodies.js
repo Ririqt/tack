@@ -725,7 +725,7 @@
       ending: { tune: "A2+E3+C4+A4", bass: "A2", chord: "A3 C4 E4", harmony: "E5", drums: "KSH" },
     },
     {
-      id: "twinkle", kind: "kids", title: "Twinkle Twinkle", subtitle: "Lullaby", pace: 480,
+      id: "twinkle", kind: "kids", title: "Twinkle Twinkle", subtitle: "Lullaby", pace: 640,
       voice: "musicbox", kit: "shaker", bar: 8, pulse: 4,
       tune: [
         "C5 C5 G5 G5 A5 A5 G5 .", "F5 F5 E5 E5 D5 D5 C5 .", "G5 G5 F5 F5 E5 E5 D5 .", "G5 G5 F5 F5 E5 E5 D5 .",

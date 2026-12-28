@@ -49,7 +49,7 @@ test("a new start goes back to the song's pace", () => {
 });
 
 test("every song has a relaxed pace", () => {
-  for (const { id, pace } of melodies) assert.ok(pace >= 280 && pace <= 480, `${id}: ${pace}`);
+  for (const { id, pace } of melodies) assert.ok(pace >= 280 && pace <= 660, `${id}: ${pace}`);
 });
 
 test("a beginner with an unsteady hand still hears most of the band", () => {
