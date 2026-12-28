@@ -14,7 +14,7 @@ Tapping like this is never judged. For a grade, press REC. Your next tap starts 
 
 The grade is for evenness, and speed doesn't count towards it. An average of 95 or more is an S, 88 an A, 78 a B, 62 a C, and anything lower a D. Your best grade for each song is shown in the song list.
 
-SONGS opens that list on the display. Scroll to a song and pick it, or start tapping to go back to the one you had.
+SONGS opens that list on the display, with a tab for each category. Scroll to a song and pick it, or start tapping to go back to the one you had.
 
 | Key | What it does |
 | --- | --- |
@@ -28,22 +28,50 @@ SONGS opens that list on the display. Scroll to a song and pick it, or start tap
 | `H` | Open the menu |
 | `Esc` | Close the menu or the song list, or leave the lesson, recording or playback |
 
-`Tab` reaches every button, and in the song list the arrow keys, `Home` and `End` move while `Enter` picks. The big key also takes presses from screen readers, switches and voice control.
+`Tab` reaches every button, and in the song list the up and down arrows, `Home` and `End` move, left and right change the category, and `Enter` picks. The big key also takes presses from screen readers, switches and voice control.
 
-## Melodies
+## Songs
 
-| | Melody | Sound | Notes |
+There are 28 songs in 4 categories.
+
+| | Song | | Notes |
 | --- | --- | --- | --- |
-| 1 | Sunny, in F | Kalimba | 64 |
-| 2 | Prelude in C, Bach (BWV 846) | Plucked string | 288 |
-| 3 | Lo-fi, in E flat | Electric piano | 64 |
-| 4 | Pocket, in C | Synth | 64 |
-| 5 | Für Elise, Beethoven | Music box | 132 |
-| 6 | Moonlight Sonata, Beethoven | Felt piano | 96 |
-| 7 | Canon in D, Pachelbel | Harp | 96 |
-| 8 | Flight of the Bumblebee, Rimsky-Korsakov | Buzzing synth | 128 |
+| | **Chill** | | |
+| 1 | Sunny | F maj9 | 64 |
+| 2 | Lo-fi | Eb maj9 | 64 |
+| 3 | Rainy Window | G minor | 64 |
+| 4 | Stargazing | D maj9 | 64 |
+| | **Pop** | | |
+| 5 | Pocket | C pop | 64 |
+| 6 | Neon Nights | A minor | 128 |
+| 7 | Summer Crush | G major | 128 |
+| 8 | Slow Dance | C ballad | 96 |
+| 9 | City Lights | D minor | 128 |
+| 10 | Confetti | D dance | 128 |
+| | **Classical** | | |
+| 11 | Prelude in C | Bach | 288 |
+| 12 | Für Elise | Beethoven | 132 |
+| 13 | Moonlight | Beethoven | 96 |
+| 14 | Canon in D | Pachelbel | 96 |
+| 15 | Bumblebee | Rimsky-Korsakov | 128 |
+| 16 | Ode to Joy | Beethoven | 128 |
+| 17 | Turkish March | Mozart | 192 |
+| 18 | Mountain King | Grieg | 128 |
+| 19 | Minuet in G | Petzold | 192 |
+| 20 | Jesu, Joy | Bach | 72 |
+| 21 | Can-Can | Offenbach | 64 |
+| 22 | La donna è mobile | Verdi | 144 |
+| 23 | Swan Lake | Tchaikovsky | 64 |
+| | **Party** | | |
+| 24 | Happy Birthday | Hill | 96 |
+| 25 | Jingle Bells | Pierpont | 128 |
+| 26 | Auld Lang Syne | Scottish | 128 |
+| 27 | When the Saints | Spiritual | 64 |
+| 28 | Jolly Good Fellow | Traditional | 120 |
 
-The prelude is complete, with each figure played once where Bach repeats it. The other classical pieces are excerpts.
+The chill and pop songs were written for TACK. The classical and party songs are old enough to be free of copyright, and most of them are excerpts; the Bach prelude is complete, with each figure played once where Bach repeats it. Where a tune holds a long note, soft notes from the chord fill the taps in between.
+
+To add a song, add an entry to `SONGS` in `melodies.js` with the `kind` it belongs to. The list, the numbering and the tests pick it up. A new entry in `KINDS` makes a new category. The game is public, so use tunes you wrote or ones that are free of copyright.
 
 ## Phones
 

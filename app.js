@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  const { groove, melodies, findMelody, createStore, createBuddy, AudioEngine } = window.Tack;
+  const { groove, kinds, melodies, findMelody, createStore, createBuddy, AudioEngine } = window.Tack;
 
   const NEEDLE_REACH = 10; // ticks on each side of the middle
   const NEEDLE_STEP = 0.03; // of a beat, for each tick
@@ -115,6 +115,23 @@
     $("songs").append(song);
     return song;
   });
+  let shelf = melody.kind; // the category the list is open at
+  const tabs = kinds.map(({ id, name }) => {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "kind";
+    tab.dataset.kind = id;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", "songs");
+    tab.textContent = name.toUpperCase();
+    tab.addEventListener("click", () => {
+      showKind(id);
+      doorway().focus({ preventScroll: true });
+      say(name);
+    });
+    $("kinds").append(tab);
+    return tab;
+  });
 
   /** The mode under the playback, if there is one. */
   const settled = () => (playback ? playback.back : mode);
@@ -133,7 +150,8 @@
     write($("best-readout"), bestOf(melody));
     write($("tps-readout"), (mode === "result" ? result.tps : speed()).toFixed(1));
     write($("note-readout"), view.note);
-    write($("melody-title"), `${melody.code} · ${melody.title}`.toUpperCase());
+    write($("melody-code"), `${melody.code} · `);
+    write($("melody-title"), melody.title.toUpperCase());
     write($("melody-subtitle"), ` · ${melody.subtitle}`.toUpperCase());
     write($("total-readout"), mode === "recording" || mode === "playing"
       ? `LEFT ${view.left}`
@@ -226,10 +244,11 @@
     melodies.forEach((tune, i) => {
       const best = store.data.best[tune.id];
       set(songs[i], "aria-selected", tune === melody);
-      set(songs[i], "tabindex", tune === melody ? 0 : -1);
       set(songs[i], "aria-label", `${tune.code} ${tune.title}, ${tune.subtitle}, ${best ? `best grade ${best.grade}` : "no grade yet"}`);
       write(songs[i].lastChild, bestOf(tune));
     });
+    const door = doorway();
+    songs.forEach((song) => set(song, "tabindex", song === door ? 0 : -1));
   }
 
   function blink() {
@@ -371,26 +390,45 @@
 
   // ---- The song list, which takes over the display until something else is pressed
 
+  const onShelf = () => songs.filter((_, i) => melodies[i].kind === shelf);
+
+  /** The song that gets the focus first: the chosen one, or else the top one. */
+  function doorway() {
+    return melody.kind === shelf ? songs[melodies.indexOf(melody)] : onShelf()[0];
+  }
+
+  function showKind(kind) {
+    shelf = kind;
+    songs.forEach((song, i) => (song.hidden = melodies[i].kind !== kind));
+    tabs.forEach((tab) => {
+      set(tab, "aria-selected", tab.dataset.kind === kind);
+      set(tab, "tabindex", tab.dataset.kind === kind ? 0 : -1);
+      if (tab.dataset.kind === kind) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    paintSongs();
+    const list = $("songs");
+    const door = doorway();
+    list.scrollTop = door.offsetTop - (list.clientHeight - door.offsetHeight) / 2;
+  }
+
   function toggleSongs() {
     if (!mayUse($("btn-songs"))) return;
     if (lesson) endLesson();
-    if (!$("songs").hidden) {
+    if (!$("songbook").hidden) {
       closeSongs();
       return;
     }
-    const list = $("songs");
-    const chosen = songs[melodies.indexOf(melody)];
-    list.hidden = false;
+    $("songbook").hidden = false;
     set($("btn-songs"), "aria-expanded", true);
-    list.scrollTop = chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2;
-    chosen.focus({ preventScroll: true });
+    showKind(melody.kind);
+    doorway().focus({ preventScroll: true });
   }
 
   function closeSongs() {
-    if ($("songs").hidden) return;
+    if ($("songbook").hidden) return;
     // Focus cannot stay on a song that is gone, and the next Space should play.
-    if ($("songs").contains(document.activeElement)) key.focus({ preventScroll: true });
-    $("songs").hidden = true;
+    if ($("songbook").contains(document.activeElement)) key.focus({ preventScroll: true });
+    $("songbook").hidden = true;
     set($("btn-songs"), "aria-expanded", false);
   }
 
@@ -535,7 +573,7 @@
   function escape() {
     if (!$("menu").hidden) justPlay();
     else if (lesson) endLesson();
-    else if (!$("songs").hidden) closeSongs();
+    else if (!$("songbook").hidden) closeSongs();
     else if (mode === "playing") stopPlayback();
     else if (mode !== "free") setRecord(false);
   }
@@ -806,15 +844,32 @@
   $("menu-learn").addEventListener("click", startLesson);
   $("menu-start").addEventListener("click", justPlay);
   $("coach-skip").addEventListener("click", endLesson);
-  $("songs").addEventListener("keydown", (event) => {
-    const last = songs.length - 1;
-    const at = songs.indexOf(document.activeElement);
+  $("songbook").addEventListener("keydown", (event) => {
+    const onTab = tabs.includes(document.activeElement);
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (step) {
+      event.preventDefault();
+      const now = tabs.findIndex((tab) => tab.dataset.kind === shelf);
+      const to = (now + step + tabs.length) % tabs.length;
+      showKind(kinds[to].id);
+      (onTab ? tabs[to] : doorway()).focus({ preventScroll: true });
+      return;
+    }
+    if (onTab && event.key === "ArrowDown") {
+      event.preventDefault();
+      doorway().focus({ preventScroll: true });
+      return;
+    }
+    if (onTab) return;
+    const row = onShelf();
+    const last = row.length - 1;
+    const at = row.indexOf(document.activeElement);
     const to = {
       ArrowDown: at === last ? 0 : at + 1, ArrowUp: at <= 0 ? last : at - 1, Home: 0, End: last,
     }[event.key];
     if (to === undefined) return;
     event.preventDefault();
-    songs[to].focus();
+    row[to].focus();
   });
 
   const SHORTCUTS = {

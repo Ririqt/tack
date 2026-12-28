@@ -4,7 +4,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { describe, test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
-const { launch, missing, isKeyDown, ROOT } = require("./harness.js");
+const { launch, missing, isKeyDown, ROOT, IDS } = require("./harness.js");
 
 const KEY = "#space-keycap";
 const PHONE = { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true };
@@ -177,28 +177,37 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
   play("number keys choose one of the first songs straight away", {}, async (page) => {
     assert.equal(await chosen(page), "sunny");
     const names = [];
-    for (const digit of "12345678") {
+    for (const digit of "123456789") {
       await page.keyboard.press(digit);
       names.push(await chosen(page));
     }
-    assert.deepEqual(names, ["sunny", "bach", "lofi", "pocket", "elise", "moon", "canon", "bee"]);
-    assert.match(await text(page, "#melody-readout"), /08.*BUMBLEBEE.*RIMSKY-KORSAKOV/);
-    await page.keyboard.press("9");
-    assert.equal(await chosen(page), "bee", "there is no ninth yet");
+    assert.deepEqual(names, ["sunny", "lofi", "rain", "stars", "pocket", "neon", "crush", "slow", "city"]);
+    assert.match(await text(page, "#melody-readout"), /09.*CITY LIGHTS.*D MINOR/);
     await page.keyboard.press("s");
     await page.keyboard.press("2");
-    assert.equal(await chosen(page), "bach");
+    assert.equal(await chosen(page), "lofi");
     assert.equal(await listed(page), false);
   });
 
-  play("SONGS lists every song on the display, and a click picks one", {}, async (page) => {
+  play("SONGS lists every song on the display by category, and a click picks one", {}, async (page) => {
     assert.equal(await listed(page), false);
     await page.locator("#btn-songs").click();
     assert.equal(await listed(page), true);
     assert.equal(await page.locator("#btn-songs").getAttribute("aria-expanded"), "true");
     assert.equal(await page.locator("#readout").isVisible(), false, "the list has the display to itself");
-    assert.equal(await page.locator("#songs [data-melody]").count(), 8);
-    await page.locator("[data-melody=bee]").click(); // the last one, so this scrolls
+    const kinds = {};
+    for (const tab of await page.locator(".kind").all()) {
+      await tab.click();
+      assert.equal(await tab.getAttribute("aria-selected"), "true");
+      kinds[await tab.textContent()] = await page.locator("[data-melody]:visible").evaluateAll((all) => all.map((song) => song.dataset.melody));
+      assert.equal(await focused(page), kinds[await tab.textContent()][0], "the list is ready for the keyboard");
+      assert.equal(await page.locator("#songs [tabindex='0']").count(), 1);
+    }
+    assert.deepEqual(Object.keys(kinds), ["CHILL", "POP", "CLASSICAL", "PARTY"]);
+    assert.deepEqual(Object.values(kinds).flat(), IDS, "every song is in one category");
+    assert.equal(await chosen(page), "sunny", "looking around is not choosing");
+    await page.locator("[data-kind=classical]").click();
+    await page.locator("[data-melody=bee]").click(); // further down, so this scrolls
     assert.equal(await chosen(page), "bee");
     assert.equal(await listed(page), false);
     assert.equal(await page.locator("#readout").isVisible(), true);
@@ -218,6 +227,7 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await focused(page), "sunny");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowUp");
     assert.equal(await focused(page), "lofi");
     assert.equal(await chosen(page), "sunny", "looking is not choosing");
     await page.keyboard.press("Enter");
@@ -228,16 +238,28 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
 
     await page.keyboard.press("s");
     await page.keyboard.press("End");
-    assert.equal(await focused(page), "bee");
+    assert.equal(await focused(page), "stars");
     await page.keyboard.press("ArrowDown");
     assert.equal(await focused(page), "sunny", "round the end");
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await focused(page), "pocket", "the next category");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await focused(page), "lofi", "back at the chosen song");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await focused(page), "birthday", "round to the last category");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.kind), "party");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.kind), "classical");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await focused(page), "bach");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Space");
-    assert.equal(await chosen(page), "bee");
+    assert.equal(await chosen(page), "swan");
     await page.keyboard.press("s");
     await page.keyboard.press("Escape");
     assert.equal(await listed(page), false);
-    assert.equal(await chosen(page), "bee");
+    assert.equal(await chosen(page), "swan");
     assert.equal(await tacks(page), 1, "Space in the list picks, and does not play");
     await page.keyboard.press("Space");
     assert.equal(await tacks(page), 2);
@@ -273,8 +295,8 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     await tap(page, 1);
     assert.equal(await activeColumn(page), 0);
     assert.equal(await text(page, "#note-readout"), "F4", "from the top");
-    await page.keyboard.press("6");
-    assert.equal(await page.locator("#strip > *").count(), 12, "moonlight counts in threes");
+    await page.keyboard.press("8");
+    assert.equal(await page.locator("#strip > *").count(), 12, "the slow dance counts in threes");
     assert.equal(await activeColumn(page), -1);
   });
 
@@ -361,7 +383,7 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     await page.keyboard.press("m");
     await tap(page, 1, 0);
     await page.reload(); // straight away, before the pause that normally saves
-    assert.equal(await chosen(page), "elise");
+    assert.equal(await chosen(page), "pocket");
     assert.equal(await soundOn(page), false);
     assert.match(await text(page, "#total-readout"), /21$/);
     assert.equal(await tacks(page), 0);
@@ -466,6 +488,7 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     await page.keyboard.press("Space");
     assert.equal(await tacks(game), 2);
     await game.locator("#btn-songs").click();
+    await game.locator("[data-kind=classical]").click();
     await game.locator("[data-melody=bach]").click();
     await page.keyboard.press("Space");
     assert.equal(await tacks(game), 3);

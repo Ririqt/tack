@@ -7,7 +7,7 @@ const http = require("node:http");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..", "..");
-const IDS = ["sunny", "bach", "lofi", "pocket", "elise", "moon", "canon", "bee"];
+const IDS = require("../../melodies.js").melodies.map(({ id }) => id);
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",

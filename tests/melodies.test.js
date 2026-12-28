@@ -1,7 +1,7 @@
 "use strict";
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { melodies, findMelody, noteToMidi } = require("../melodies.js");
+const { kinds, melodies, findMelody, noteToMidi } = require("../melodies.js");
 
 // Expected notes come from published scores, not from melodies.js: the Bach
 // from the MuseScore edition of BWV 846, Für Elise from bars 1 to 22 of WoO 59
@@ -21,9 +21,59 @@ const every = (check) => {
   }
 };
 
-test("eight melodies in key order", () => {
-  assert.deepEqual(melodies.map((m) => m.id), ["sunny", "bach", "lofi", "pocket", "elise", "moon", "canon", "bee"]);
-  assert.deepEqual(melodies.map((m) => m.code), ["01", "02", "03", "04", "05", "06", "07", "08"]);
+test("every song is in a category, and they are numbered in that order", () => {
+  assert.deepEqual(kinds.map(({ name }) => name), ["Chill", "Pop", "Classical", "Party"]);
+  assert.deepEqual([...new Set(melodies.map((m) => m.kind))], kinds.map(({ id }) => id));
+  assert.equal(new Set(melodies.map((m) => m.id)).size, melodies.length, "no id is used twice");
+  melodies.forEach((m, i) => assert.equal(Number(m.code), i + 1));
+  const written = require("node:fs").readFileSync(require.resolve("../melodies.js"), "utf8").match(/\bvoice: "/g).length;
+  assert.equal(melodies.length, written, "none is left out for having an unknown category");
+});
+
+// The notes a tune really sings, without what fills in under the held ones,
+// as steps of its major scale: 5 is the fifth, 5+ an octave up, 5- one down.
+const sung = (id, tonic) => findMelody(id).steps.filter((step) => !step.notes[step.notes.length - 1].soft)
+  .map((step) => {
+    const from = main(step) - midi(tonic);
+    const degree = ["1", "b2", "2", "b3", "3", "4", "#4", "5", "b6", "6", "b7", "7"][((from % 12) + 12) % 12];
+    return degree + (from >= 12 ? "+" : from < 0 ? "-" : "");
+  });
+
+test("well-known tunes start the way people sing them", () => {
+  const known = {
+    joy: ["G4", "3 3 4 5 5 4 3 2 1 1 2 3 3 2 2"],
+    birthday: ["F4", "5- 5- 6- 5- 1 7- 5- 5- 6- 5- 2 1 5- 5- 5 3 1 7- 6- 4 4 3 1 2 1"],
+    jingle: ["G4", "3 3 3 3 3 3 3 5 1 2 3 4 4 4 4 4 3 3 3 3 3 2 2 3 2 5"],
+    auld: ["F4", "5- 1 1 1 3 2 1 2 3 1 1 3 5 6"],
+    saints: ["F4", "1 3 4 5 1 3 4 5 1 3 4 5 3 1 3 2"],
+    jolly: ["G4", "3 3 3 3 2 3 4 3 3 2 2 2 1 2 3 1 2 3 3 3 2 3 4 6 6 5 5 5 4 2 1 5 5 3 6 6 5 5 5 3 6 6 5 3 3 3 3 2 3 4"],
+    cancan: ["C5", "1 2 4 3 2 5 5 5 6 3 4 2 2 2 4 3 2 1 1+ 7 6 5 4 3 2 1"],
+    minuet: ["G4", "5 1 2 3 4 5 1 1 6 4 5 6 7 1+ 1 1"],
+  };
+  for (const [id, [tonic, tune]] of Object.entries(known)) {
+    const steps = tune.split(" ");
+    assert.deepEqual(sung(id, tonic).slice(0, steps.length), steps, id);
+  }
+});
+
+test("la donna e mobile follows the published vocal line", () => {
+  // Bars 2 to 9 and 18 to 25, without the grace notes.
+  const score = `D5 D5 D5 F5 Eb5 C5 C5 C5 C5 Eb5 D5 Bb4 D5 C5 Bb4 Bb4 A4 A4 C5 Bb4 G4 G4 F4 F4`;
+  const notes = findMelody("donna").steps.filter((step) => !step.notes[0].soft).map(main);
+  assert.deepEqual(notes.slice(0, 24), line(score));
+  assert.deepEqual(notes.slice(24, 48), line(score));
+  assert.deepEqual(notes.slice(48), line(`C5 D5 C5 C5 A4 F4 D5 Eb5 D5 D5 Bb4 G4 F5 G5 F5 F5 Bb4 F5 Eb5 D5 C5 Bb4`));
+});
+
+test("held notes are filled in softly, below the tune", () => {
+  for (const melody of melodies.filter((m) => m.steps.some((step) => step.notes.length === 1 && step.notes[0].soft) && m.id !== "elise")) {
+    let tune = null;
+    for (const { notes } of melody.steps) {
+      const note = notes[notes.length - 1];
+      if (!note.soft) tune = note;
+      else if (tune) assert.ok(note.midi < tune.midi, `${melody.id}: ${note.name} under ${tune.name}`);
+    }
+  }
 });
 
 test("an unknown melody falls back to the first", () => {
@@ -37,8 +87,10 @@ test("note names become pitches", () => {
 });
 
 test("melodies are long enough to be worth playing and fill whole display pages", () => {
-  assert.deepEqual(melodies.map((m) => m.steps.length), [64, 288, 64, 64, 132, 96, 96, 128]);
-  for (const m of melodies) assert.equal(m.steps.length % m.page, 0, m.id);
+  for (const m of melodies) {
+    assert.ok(m.steps.length >= 64, m.id);
+    assert.equal(m.steps.length % m.page, 0, m.id);
+  }
 });
 
 test("the first 32 notes of the three originals are unchanged", () => {

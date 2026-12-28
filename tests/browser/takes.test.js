@@ -200,7 +200,7 @@ describe("takes", { skip: missing, concurrency: 4 }, () => {
     await start();
     await page.keyboard.press("2");
     assert.equal(await mode(page), "armed", "ready to record the other one");
-    assert.match(await text(page, "#melody-readout"), /PRELUDE/);
+    assert.match(await text(page, "#melody-readout"), /LO-FI/);
     await page.keyboard.up("Space");
     assert.equal(await pressed(page), false);
 

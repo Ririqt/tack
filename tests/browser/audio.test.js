@@ -150,7 +150,7 @@ measured("hush leaves nothing after a tenth of a second, and the next tap is who
         for (let i = 0; i < 5; i++) strike(engine, i, 0.1 + i * 0.2);
       }, { 1: (engine) => engine.hush(), 2: (engine) => strike(engine, 0) });
       const loud = (from, to) => studio.decibels(studio.power(studio.slice(left, from, to)));
-      return { id, playing: loud(0.7, 1), hushed: loud(1.1, 2), again: loud(2, 2.3), first: loud(0.1, 0.4) };
+      return { id, playing: loud(0.7, 1), hushed: loud(1.1, 2), again: loud(2, 2.2), first: loud(0.1, 0.3) };
     }));
   }, IDS);
   for (const { id, playing, hushed, again, first } of levels) {

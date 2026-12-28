@@ -251,7 +251,7 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
       await page.route("**/melodies.js", async (route) => {
         const response = await route.fetch();
         await route.fulfill({ response, body: `${await response.text()}
-          for (let i = 9; i <= 50; i++) Tack.melodies.push({ ...Tack.melodies[i % 8], id: "more" + i, code: String(i).padStart(2, "0") });` });
+          for (let i = Tack.melodies.length + 1; i <= 50; i++) Tack.melodies.push({ ...Tack.melodies[0], id: "more" + i, code: String(i) });` });
       });
       await page.goto(site.url);
       await page.locator("#btn-songs").click();

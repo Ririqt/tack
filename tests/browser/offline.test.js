@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { describe, test } = require("node:test");
 const assert = require("node:assert/strict");
-const { launch, missing, ROOT } = require("./harness.js");
+const { launch, missing, ROOT, IDS } = require("./harness.js");
 
 const count = async (page) => Number(await page.locator("#readout").textContent());
 const about = (page) => page.locator("#menu-about").textContent();
@@ -27,7 +27,7 @@ async function playable(page) {
     return [...document.fonts].map(({ status }) => status);
   });
   assert.deepEqual(fonts, ["loaded", "loaded", "loaded"]);
-  assert.equal(await page.locator(".song").count(), 8);
+  assert.equal(await page.locator(".song").count(), IDS.length);
   assert.notEqual(await page.locator(".chassis").evaluate((element) => getComputedStyle(element).borderRadius), "0px");
   assert.deepEqual(page.problems, []);
 }

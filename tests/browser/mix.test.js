@@ -29,7 +29,7 @@ measured("every melody with the whole band is loud, balanced, wide and never cli
     };
     return Object.fromEntries(await Promise.all(ids.map(measure)));
   }, IDS);
-  const middle = Object.values(takes).map((t) => t.loudness).sort((a, b) => a - b)[4];
+  const middle = Object.values(takes).map((t) => t.loudness).sort((a, b) => a - b)[IDS.length >> 1];
   for (const [id, take] of Object.entries(takes)) {
     assert.ok(take.peak < 0.98, `${id} peaks at ${take.peak}`);
     assert.ok(take.loudness > -20 && take.loudness < -12, `${id} is at ${take.loudness} LUFS`);
