@@ -8,7 +8,7 @@ Open `index.html` in a browser to play. There is nothing to install or build.
 
 The game opens on a menu. SHOW ME HOW is a short lesson: a small thumbtack plays first, then points at what to press while you try it. JUST PLAY goes straight to the instrument. The big key picks the marked one, which is the lesson on your first visit and playing after that. MENU brings it back.
 
-Tap the big key with the space bar, Enter, a mouse or a finger. You set the speed and TACK follows it. After a few even taps you hear a bass, then drums, chords and harmony; all four are in after about 30. A small slip won't cost you the band, but several in a row will, and so will a pause. The needle on the display shows whether each tap came early or late.
+Tap the big key with the space bar, Enter, a mouse or a finger. A ring on the key shows when: it closes on a circle, and you tap as they meet. The guide starts at an easy pace for each song, waits if you miss a beat, and follows you if you settle on another speed. The GUIDE button turns it off. After a few even taps you hear a bass, then drums, chords and harmony; all four are in after about 30. Slips cost you little, but a real muddle sends the band away, and so does a pause. The needle on the display shows whether each tap came early or late.
 
 Tapping like this is never judged. For a grade, press REC. Your next tap starts the take, the melody plays through once, and one last tap lands on the closing chord. PLAY lets you hear the take again. If you haven't recorded that melody since opening the page, it plays your saved best.
 
@@ -25,6 +25,7 @@ SONGS opens that list on the display, with a tab for each category. Scroll to a 
 | `P` | Play the take back, or stop it |
 | `C` | Clear the count and start the melody again |
 | `M` | Sound on or off |
+| `G` | Guide on or off |
 | `H` | Open the menu |
 | `Esc` | Close the menu or the song list, or leave the lesson, recording or playback |
 

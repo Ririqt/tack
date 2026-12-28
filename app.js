@@ -25,7 +25,7 @@
   const AHEAD = 150; // ms between placing a sound in playback and hearing it
   const LAST_CHORD = 1500; // ms it gets before playback ends
   const LESSON_NOTES = 16; // in the lesson's own takes, which are much shorter than a song
-  const LESSON_BEAT = 300; // ms between taps when the character plays
+  const LESSON_BEAT = 400; // ms between taps when the character plays
 
   // The line under the key: what to do now. At most 39 letters, or it wraps on small phones.
   const HINTS = {
@@ -34,6 +34,11 @@
     recording: "KEEP GOING TO THE END OF THE SONG",
     playing: "TAP THE KEY TO STOP",
     result: "TAP TO GO AGAIN, PLAY TO HEAR IT",
+  };
+  const GUIDED = { // with the guide on
+    free: "TAP EACH TIME THE RING CLOSES",
+    armed: "TAP TO START, THEN FOLLOW THE RING",
+    recording: "FOLLOW THE RING TO THE END OF THE SONG",
   };
   const NO_TAKE = "NO TAKE YET";
   const HOW_TO_TAKE = "PRESS REC, THEN PLAY A WHOLE SONG";
@@ -58,6 +63,8 @@
 
   let mode = "free";
   let melody = findMelody(store.data.melody);
+  let guide = groove.createGuide(melody.pace);
+  let closing = null; // the ring's movement, while there is a beat to follow
   let next = 0; // the step the next free tap plays
   let session = 0; // taps since the count was cleared
   let recent = []; // times of the last few taps
@@ -160,6 +167,8 @@
     set($("btn-play"), "aria-pressed", mode === "playing");
     set($("btn-play"), "aria-disabled", !takeToPlay());
     set($("btn-sound"), "aria-pressed", audio.enabled);
+    set($("btn-guide"), "aria-pressed", store.data.guide);
+    key.classList.toggle("is-guided", store.data.guide);
     layers.forEach((layer, i) => layer.classList.toggle("is-on", i < view.level));
     paintNeedle();
     paintStrip();
@@ -171,7 +180,7 @@
     write($("hint"), !$("menu").hidden ? HOW_TO_CHOOSE
       : lesson ? `LESSON ${lesson.at + 1} OF ${LESSON.length}`
       : view.notice === NO_TAKE && mode === "free" ? HOW_TO_TAKE
-      : HINTS[mode]);
+      : (store.data.guide && GUIDED[mode]) || HINTS[mode]);
   }
 
   function paintReadout() {
@@ -275,6 +284,34 @@
     status.textContent = status.textContent === text ? `${text}\u00a0` : text; // or a repeat goes unread
   }
 
+  // ---- The guide: a ring that closes on a circle when the next tap is due
+
+  const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  /** Closes the ring at `due`, and again every `period` for as long as nobody taps. */
+  function aim({ due, period }) {
+    stopRing();
+    if (!store.data.guide) return;
+    const from = stillness.matches ? { opacity: 0 } : { opacity: 0, transform: "scale(2.1)" };
+    const to = stillness.matches ? { opacity: 1 } : { opacity: 1, transform: "none" };
+    closing = $("guide-ring").animate([from, to], { duration: period, iterations: Infinity, fill: "backwards" });
+    closing.currentTime = period - (due - performance.now());
+  }
+
+  function stopRing() {
+    if (closing) closing.cancel();
+    closing = null;
+  }
+
+  function toggleGuide() {
+    if (!mayUse($("btn-guide"))) return;
+    store.data.guide = !store.data.guide;
+    guide.reset();
+    stopRing();
+    paint();
+    saveSoon();
+  }
+
   // ---- Playing
 
   function tack(time) {
@@ -318,6 +355,7 @@
       finish(time);
       return;
     }
+    aim(guide.tap(time));
     if (!watching) watching = setInterval(watch, 100);
     paint();
     saveSoon();
@@ -340,6 +378,8 @@
     clearInterval(watching);
     watching = 0;
     tracker.reset();
+    guide.reset();
+    stopRing();
     recent = [];
     view.level = 0;
     view.offset = view.before = null;
@@ -382,6 +422,7 @@
 
   function choose(tune) {
     melody = tune;
+    guide = groove.createGuide(tune.pace);
     store.data.melody = tune.id;
     audio.prepare(tune);
     restart();
@@ -477,6 +518,8 @@
     clearInterval(watching);
     watching = 0;
     mode = "result";
+    guide.reset();
+    stopRing();
     paintGraph(result);
     if (result.isBest || lesson) audio.chime(melody, audio.now + 0.6);
     save();
@@ -532,6 +575,7 @@
         const time = start + taps[i];
         const beat = again.tap(taps[i]);
         const { evenness } = again;
+        const following = start + taps[i + 1]; // not a number after the last
         const held = Math.min(90, (i + 1 < taps.length ? taps[i + 1] - taps[i] : Infinity) / 2);
         audio.strike(melody, i, { ...beat, at: soundAt(time) });
         audio.keyUp(soundAt(time + held));
@@ -539,6 +583,8 @@
           key.classList.add("is-pressed");
           recent = beat.verdict === "start" ? [time] : [...recent.slice(-8), time];
           show(beat, evenness);
+          if (following > time) aim({ due: following, period: following - time });
+          else stopRing();
           paint();
         });
         at(time + held, () => key.classList.remove("is-pressed"));
@@ -638,6 +684,7 @@
     {
       use: key, pose: "down",
       text: () => (view.level ? "THERE'S THE BASS! KEEP GOING FOR THE DRUMS."
+        : store.data.guide ? "NOW TAP EACH TIME THE RING CLOSES. THE BAND JOINS IN."
         : "NOW TAP STEADILY, LIKE A CLOCK. THE BAND JOINS IN."),
       over: () => view.level >= 2 || lesson.taps >= 30, // nobody should get stuck here
     },
@@ -828,6 +875,7 @@
   $("btn-play").addEventListener("click", togglePlayback);
   $("btn-clear").addEventListener("click", clear);
   $("btn-sound").addEventListener("click", toggleSound);
+  $("btn-guide").addEventListener("click", toggleGuide);
 
   // The mouse never leaves focus behind on a button, so Space stays the big key.
   // A button that has focus was reached by keyboard, and Space presses it.
@@ -878,6 +926,10 @@
     c: clear,
     s: toggleSongs,
     h: openMenu,
+    g() {
+      toggleGuide();
+      say(store.data.guide ? "Guide on" : "Guide off");
+    },
     m() {
       toggleSound();
       say(audio.enabled ? "Sound on" : "Sound off");

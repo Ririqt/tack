@@ -24,9 +24,15 @@
     sameSpeed: 0.18, // two gaps this alike, both off the beat, are a new speed
 
     // The band. Each tap warms or cools a meter; layers enter at these marks.
-    warmth: { tight: 1, near: 0.6, loose: -4, wild: -8 },
+    warmth: { tight: 1, near: 0.8, loose: -0.5, wild: -5 }, // kind to unsteady hands
     enterAt: [4, 10, 18, 28],
     hottest: 34,
+
+    // The guide.
+    guideReach: 0.35, // of a beat: closer than this counts as tapping with it
+    guideGives: 0.4, // how much of a miss it takes over, so that it stays easy to catch
+    guideFastest: 180, // ms between beats
+    guideSlowest: 1200,
 
     // Silence.
     pauseBeats: 4,
@@ -150,6 +156,44 @@
   }
 
   /**
+   * Shows the player when to tap. It starts at the song's own `pace`, gives way
+   * a little to every tap, waits after a missed beat, and goes along with a
+   * player who settles on another speed.
+   */
+  function createGuide(pace) {
+    let period, due, last, gap;
+
+    function reset() {
+      period = pace;
+      due = last = gap = null;
+    }
+    reset();
+
+    /** When the next tap is due, now that there was one at `ms`. */
+    function tap(ms) {
+      if (last === null) {
+        due = ms + period;
+      } else {
+        const newGap = ms - last;
+        const miss = ms - (due + Math.round((ms - due) / period) * period);
+        if (Math.abs(miss) <= RULES.guideReach * period) {
+          due = ms - miss + RULES.guideGives * miss + period;
+        } else {
+          if (gap !== null && Math.abs(newGap - gap) <= RULES.sameSpeed * Math.max(newGap, gap)) {
+            period = clamp((newGap + gap) / 2, RULES.guideFastest, RULES.guideSlowest);
+          }
+          due = ms + period;
+        }
+        gap = newGap;
+      }
+      last = ms;
+      return { due, period };
+    }
+
+    return { tap, reset };
+  }
+
+  /**
    * One time through a melody of `length` notes, plus the closing chord.
    * Taps are judged as they will be saved, counted from the first one in tenths
    * of a millisecond, so that a saved take always earns the same grade.
@@ -208,7 +252,7 @@
     return take.result();
   }
 
-  const groove = { RULES, LAYERS, gradeFor, createTracker, createTake, judge };
+  const groove = { RULES, LAYERS, gradeFor, createTracker, createGuide, createTake, judge };
   root.Tack = Object.assign(root.Tack || {}, { groove });
   if (typeof module === "object" && module.exports) module.exports = groove;
 })(typeof window === "object" ? window : globalThis);

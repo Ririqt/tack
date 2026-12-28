@@ -110,7 +110,7 @@
     return out.map((v) => v / most);
   }
 
-  /** A key going down or coming back up: a hard little click over a dull knock. */
+  /** A key going down or coming back up: a soft tap. It stays well under the notes. */
   function keySound({ click, ring, knock, from, to, length }) {
     const out = samples(length);
     const damping = 0.86;
@@ -198,8 +198,8 @@
   // Each gives one list of samples per ear.
   const SOUNDS = {
     room: () => [roomSound(1.3), roomSound(1.3)],
-    down: () => [keySound({ click: 0.09, ring: 2600, knock: 0.16, from: 175, to: 62, length: 0.045 })],
-    up: () => [keySound({ click: 0.035, ring: 3600, knock: 0.035, from: 260, to: 150, length: 0.03 })],
+    down: () => [keySound({ click: 0.006, ring: 1500, knock: 0.028, from: 170, to: 80, length: 0.045 })],
+    up: () => [keySound({ click: 0.003, ring: 2000, knock: 0.01, from: 230, to: 150, length: 0.03 })],
     thump: () => [colouredNoise(60, 420)],
     snap: () => [colouredNoise(700, 3200)],
     brush: () => [colouredNoise(2200, 7000)],

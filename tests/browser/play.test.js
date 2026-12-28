@@ -389,6 +389,29 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await tacks(page), 0);
   });
 
+  play("the guide's ring closes when the next tap is due, and can be turned off", {}, async (page) => {
+    const ring = () => page.evaluate(() => document.querySelector("#guide-ring").getAnimations().map((a) => {
+      const { duration, iterations } = a.effect.getTiming();
+      return { duration, endless: iterations === Infinity };
+    }));
+    assert.deepEqual(await ring(), [], "still until the first tap");
+    assert.match(await text(page, "#hint"), /RING/);
+    await tap(page, 3, 440);
+    assert.deepEqual(await ring(), [{ duration: 440, endless: true }]);
+    await page.clock.runFor(3000);
+    assert.deepEqual(await ring(), [], "still again after a pause");
+    await tap(page, 1, 100);
+    await page.keyboard.press("g");
+    assert.deepEqual(await ring(), []);
+    assert.equal(await page.locator("#guide").isVisible(), false);
+    assert.doesNotMatch(await text(page, "#hint"), /RING/);
+    await tap(page, 2, 440);
+    assert.deepEqual(await ring(), []);
+    await page.clock.runFor(1000);
+    await page.reload();
+    assert.equal(await page.locator("#btn-guide").getAttribute("aria-pressed"), "false");
+  });
+
   play("a returning player keeps their old total and settings", {
     setup: () => {
       localStorage.setItem("tack01.totalTacks", "1234");

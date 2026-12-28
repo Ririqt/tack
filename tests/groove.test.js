@@ -48,7 +48,8 @@ test("one slip from the top costs nothing you can hear", () => {
 test("a mess strips the band away", () => {
   const taps = even(45, 250);
   let time = taps.at(-1);
-  for (const gap of [410, 130, 390, 120, 450, 140, 380, 110]) taps.push((time += gap));
+  const mess = [410, 130, 390, 120, 450, 140, 380, 110];
+  for (const gap of [...mess, ...mess]) taps.push((time += gap));
   const levels = play(createTracker(), taps).map((b) => b.level);
   assert.equal(levels[44], 4);
   assert.equal(levels.at(-1), 0);

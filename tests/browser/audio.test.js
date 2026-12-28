@@ -418,3 +418,21 @@ measured("a browser without Web Audio gets silence, not errors", async () => {
 measured("the page raised no errors while playing", async () => {
   assert.deepEqual(page.problems, []);
 });
+
+measured("the key itself stays well under the notes", async () => {
+  const [key, notes] = await page.evaluate(async (ids) => {
+    const power = async (play) => {
+      const [left] = await studio.render(0.6, play);
+      return [studio.peak(left), studio.decibels(studio.power(studio.slice(left, 0.1, 0.2)))];
+    };
+    const note = (id) => power((engine) => {
+      engine.click = () => {};
+      engine.strike(Tack.findMelody(id), 0, { level: 0, period: 300, at: 0.1 });
+    });
+    return [await power((engine) => engine.click("down", 0.1, 1)), await Promise.all(ids.map(async (id) => [id, ...(await note(id))]))];
+  }, IDS);
+  assert.ok(key[1] > -65, `${key[1]} dB: it can still be heard`);
+  for (const [id, peak, level] of notes) {
+    assert.ok(key[0] < peak / 2 && key[1] < level - 12, `${id}: key ${key}, note ${peak},${level}`);
+  }
+});

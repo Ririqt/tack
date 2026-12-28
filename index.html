@@ -96,8 +96,11 @@
           <button type="button" class="switch" id="btn-sound" aria-label="SND: sound" aria-keyshortcuts="M" title="Sound (M)">
             <span class="lamp"></span><span class="switch-name">SND</span><kbd class="shortcut">M</kbd>
           </button>
-          <button type="button" class="switch is-wide" id="btn-songs" aria-label="SONGS: choose a song" aria-haspopup="listbox" aria-expanded="false" aria-controls="songbook" aria-keyshortcuts="S" title="Songs (S)">
+          <button type="button" class="switch is-half" id="btn-songs" aria-label="SONGS: choose a song" aria-haspopup="listbox" aria-expanded="false" aria-controls="songbook" aria-keyshortcuts="S" title="Songs (S)">
             <span class="lamp is-list"></span><span class="switch-name">SONGS</span><kbd class="shortcut">S</kbd>
+          </button>
+          <button type="button" class="switch is-half" id="btn-guide" aria-label="GUIDE: a ring on the key that shows when to tap" aria-keyshortcuts="G" title="Guide (G)">
+            <span class="lamp"></span><span class="switch-name">GUIDE</span><kbd class="shortcut">G</kbd>
           </button>
         </div>
       </div>
@@ -106,6 +109,7 @@
         <button type="button" class="space-keycap" id="space-keycap" aria-label="Tack: play the next note">
           <span class="keycap-top">
             <span class="keycap-legend is-key-name">SPACE</span>
+            <span class="guide" id="guide" aria-hidden="true"><span class="guide-ring" id="guide-ring"></span></span>
             <span class="keycap-homing" aria-hidden="true"></span>
             <span class="keycap-legend">TACK</span>
           </span>
@@ -121,7 +125,7 @@
         </div>
       </div>
 
-      <footer class="faceplate-footer" id="hint">KEEP AN EVEN BEAT AND THE BAND JOINS IN</footer>
+      <footer class="faceplate-footer" id="hint">TAP EACH TIME THE RING CLOSES</footer>
       <p class="unseen" id="status" role="status"></p>
       <noscript>TACK makes its sounds with JavaScript, which is switched off here.</noscript>
     </div>

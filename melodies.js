@@ -28,11 +28,12 @@
   }
 
   /** The categories, in the order they are shown. */
+  // `pace`: ms from tap to tap in the guide. A song can have its own.
   const KINDS = [
-    { id: "chill", name: "Chill" },
-    { id: "pop", name: "Pop" },
-    { id: "classical", name: "Classical" },
-    { id: "party", name: "Party" },
+    { id: "chill", name: "Chill", pace: 440 },
+    { id: "pop", name: "Pop", pace: 400 },
+    { id: "classical", name: "Classical", pace: 420 },
+    { id: "party", name: "Party", pace: 400 },
   ];
 
   // Harmony is either written out as long notes, or found from `tune`, the
@@ -238,7 +239,7 @@
     },
     {
       id: "bee", kind: "classical", title: "Bumblebee", subtitle: "Rimsky-Korsakov",
-      voice: "buzz", kit: "train", bar: 8, pulse: 4,
+      pace: 300, voice: "buzz", kit: "train", bar: 8, pulse: 4,
       tune: [
         "E6 D#6 D6 C#6 D6 C#6 C6 B5", "C6 B5 A#5 A5 G#5 G5 F#5 F5",
         "E5 D#5 D5 C#5 D5 C#5 C5 B4", "C5 B4 A#4 A4 G#4 G4 F#4 F4",
@@ -347,7 +348,7 @@
     },
     {
       id: "slow", kind: "pop", title: "Slow Dance", subtitle: "C ballad",
-      voice: "piano", kit: "brush", bar: 12, pulse: 3,
+      pace: 440, voice: "piano", kit: "brush", bar: 12, pulse: 3,
       tune: [
         "E5 . . D5 . C5 G4 . . . . .", "C5 . . B4 . A4 E4 . . . . .", "A4 . . C5 . F5 E5 . . D5 . .",
         "D5 . . B4 . G4 D5 . . . . .", "E5 . . D5 . C5 G5 . . . . .", "E5 . . C5 . A4 C5 . . . . .",
@@ -431,7 +432,7 @@
     },
     {
       id: "turkish", kind: "classical", title: "Turkish March", subtitle: "Mozart",
-      voice: "piano", kit: "train", bar: 8, pulse: 4, pickup: "B4 A4 G#4 A4",
+      pace: 360, voice: "piano", kit: "train", bar: 8, pulse: 4, pickup: "B4 A4 G#4 A4",
       tune: [
         "C5 . . . D5 C5 B4 C5", "E5 . . . F5 E5 D#5 E5", "B5 A5 G#5 A5 B5 A5 G#5 A5", "C6 . . . A5 . C6 .",
         "B5 . A5 . G5 . A5 .", "B5 . A5 . G5 . A5 .", "B5 . A5 . G5 . F#5 .", "E5 . . . E5 . F5 .",
@@ -456,7 +457,7 @@
     },
     {
       id: "king", kind: "classical", title: "Mountain King", subtitle: "Grieg",
-      voice: "pulse", kit: "train", bar: 8, pulse: 4,
+      pace: 380, voice: "pulse", kit: "train", bar: 8, pulse: 4,
       tune: [
         "B3 C#4 D4 E4 F#4 D4 F#4 .", "F4 C#4 F4 . E4 C4 E4 .", "B3 C#4 D4 E4 F#4 D4 F#4 B4",
         "A4 F#4 D4 F#4 A4 . . .", "B4 C#5 D5 E5 F#5 D5 F#5 .", "F5 C#5 F5 . E5 C5 E5 .",
@@ -524,7 +525,7 @@
     },
     {
       id: "cancan", kind: "classical", title: "Can-Can", subtitle: "Offenbach",
-      voice: "buzz", kit: "train", bar: 8, pulse: 4,
+      pace: 340, voice: "buzz", kit: "train", bar: 8, pulse: 4,
       tune: [
         "C5 . . . D5 F5 E5 D5", "G5 . G5 . G5 A5 E5 F5", "D5 . D5 . D5 F5 E5 D5", "C5 C6 B5 A5 G5 F5 E5 D5",
         "C5 . . . D5 F5 E5 D5", "G5 . G5 . G5 A5 E5 F5", "D5 . D5 . D5 F5 E5 D5", "C5 . G4 . C5 . . .",
@@ -615,7 +616,7 @@
     },
     {
       id: "auld", kind: "party", title: "Auld Lang Syne", subtitle: "Scottish",
-      voice: "piano", kit: "brush", bar: 8, pulse: 4, pickup: "C4 .",
+      pace: 440, voice: "piano", kit: "brush", bar: 8, pulse: 4, pickup: "C4 .",
       tune: [
         "F4 . . F4 F4 . A4 .", "G4 . . F4 G4 . A4 .", "F4 . . F4 A4 . C5 .", "D5 . . . . . D5 .",
         "C5 . . A4 A4 . F4 .", "G4 . . F4 G4 . A4 .", "F4 . . D4 D4 . C4 .", "F4 . . . . . D5 .",
@@ -763,6 +764,7 @@
     return {
       id: song.id,
       kind: song.kind,
+      pace: song.pace || KINDS.find(({ id }) => id === song.kind).pace,
       code: String(index + 1).padStart(2, "0"),
       title: song.title,
       subtitle: song.subtitle,

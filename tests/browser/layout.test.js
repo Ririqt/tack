@@ -284,7 +284,7 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
       await devtools.send("CSS.enable");
       const { root } = await devtools.send("DOM.getDocument");
       const { nodeIds } = await devtools.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: ".switch-name" });
-      assert.equal(nodeIds.length, 5);
+      assert.equal(nodeIds.length, 6);
       for (const nodeId of nodeIds) {
         const { fonts } = await devtools.send("CSS.getPlatformFontsForNode", { nodeId });
         assert.equal(fonts.length, 1);
@@ -307,7 +307,7 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
     };
     const computer = await words({});
     assert.match(computer.shown, /SPACE/);
-    assert.equal(computer.shortcuts, 5);
+    assert.equal(computer.shortcuts, 6);
     for (const size of [[390, 664], [844, 340]]) {
       const phone = await words(ofSize(size));
       assert.match(phone.shown, /TACK/);
