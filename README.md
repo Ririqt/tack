@@ -14,7 +14,7 @@ Tapping like this is never judged. For a grade, press REC. Your next tap starts 
 
 The grade is for evenness, and speed doesn't count towards it. An average of 95 or more is an S, 88 an A, 78 a B, 62 a C, and anything lower a D. Your best grade for each song is shown in the song list.
 
-SONGS opens that list on the display, with a tab for each category. Scroll to a song and pick it, or start tapping to go back to the one you had.
+SONGS lists the categories on the display. Pick one to see its songs, then pick a song, or start tapping to go back to the one you had.
 
 | Key | What it does |
 | --- | --- |
@@ -29,11 +29,11 @@ SONGS opens that list on the display, with a tab for each category. Scroll to a 
 | `H` | Open the menu |
 | `Esc` | Close the menu or the song list, or leave the lesson, recording or playback |
 
-`Tab` reaches every button, and in the song list the up and down arrows, `Home` and `End` move, left and right change the category, and `Enter` picks. The big key also takes presses from screen readers, switches and voice control.
+`Tab` reaches every button, and in the song list the up and down arrows, `Home` and `End` move, right opens a category, left goes back to the categories, and `Enter` picks. The big key also takes presses from screen readers, switches and voice control.
 
 ## Songs
 
-There are 28 songs in 4 categories.
+There are 31 songs in 7 categories.
 
 | | Song | | Notes |
 | --- | --- | --- | --- |
@@ -69,8 +69,14 @@ There are 28 songs in 4 categories.
 | 26 | Auld Lang Syne | Scottish | 128 |
 | 27 | When the Saints | Spiritual | 64 |
 | 28 | Jolly Good Fellow | Traditional | 120 |
+| | **K-Pop** | | |
+| 29 | Heart Switch | K-pop style | 128 |
+| | **Latin** | | |
+| 30 | Playa Luna | Latin style | 128 |
+| | **Kids** | | |
+| 31 | Twinkle Twinkle | Lullaby | 96 |
 
-The chill and pop songs were written for TACK. The classical and party songs are old enough to be free of copyright, and most of them are excerpts; the Bach prelude is complete, with each figure played once where Bach repeats it. Where a tune holds a long note, soft notes from the chord fill the taps in between.
+The chill, pop, K-pop and Latin songs were written for TACK. The classical, party and kids songs are old enough to be free of copyright, and most of them are excerpts; the Bach prelude is complete, with each figure played once where Bach repeats it. Where a tune holds a long note, soft notes from the chord fill the taps in between.
 
 To add a song, add an entry to `SONGS` in `melodies.js` with the `kind` it belongs to. The list, the numbering and the tests pick it up. A new entry in `KINDS` makes a new category. The game is public, so use tunes you wrote or ones that are free of copyright.
 

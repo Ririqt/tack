@@ -22,7 +22,7 @@ const every = (check) => {
 };
 
 test("every song is in a category, and they are numbered in that order", () => {
-  assert.deepEqual(kinds.map(({ name }) => name), ["Chill", "Pop", "Classical", "Party"]);
+  assert.deepEqual(kinds.map(({ name }) => name), ["Chill", "Pop", "Classical", "Party", "K-Pop", "Latin", "Kids"]);
   assert.deepEqual([...new Set(melodies.map((m) => m.kind))], kinds.map(({ id }) => id));
   assert.equal(new Set(melodies.map((m) => m.id)).size, melodies.length, "no id is used twice");
   melodies.forEach((m, i) => assert.equal(Number(m.code), i + 1));
@@ -49,6 +49,7 @@ test("well-known tunes start the way people sing them", () => {
     jolly: ["G4", "3 3 3 3 2 3 4 3 3 2 2 2 1 2 3 1 2 3 3 3 2 3 4 6 6 5 5 5 4 2 1 5 5 3 6 6 5 5 5 3 6 6 5 3 3 3 3 2 3 4"],
     cancan: ["C5", "1 2 4 3 2 5 5 5 6 3 4 2 2 2 4 3 2 1 1+ 7 6 5 4 3 2 1"],
     minuet: ["G4", "5 1 2 3 4 5 1 1 6 4 5 6 7 1+ 1 1"],
+    twinkle: ["C5", "1 1 5 5 6 6 5 4 4 3 3 2 2 1 5 5 4 4 3 3 2 5 5 4 4 3 3 2 1 1 5 5 6 6 5 4 4 3 3 2 2 1"],
   };
   for (const [id, [tonic, tune]] of Object.entries(known)) {
     const steps = tune.split(" ");

@@ -42,9 +42,13 @@ async function everyMode(page, look) {
   await page.keyboard.press("p");
   await look("a notice");
   await page.keyboard.press("s");
-  await look("the song list");
+  await look("the categories");
   await page.keyboard.press("End");
-  await look("the end of the song list");
+  await look("the end of the categories");
+  await page.locator("[data-kind=classical]").evaluate((row) => row.click());
+  await look("a category");
+  await page.keyboard.press("End");
+  await look("the end of a category");
   await page.keyboard.press("Escape");
   await tap(35);
   await look("free, with the whole band");
@@ -81,12 +85,12 @@ function misfits({ width, height }) {
   if (page.scrollWidth > width) found.push(`the page is ${page.scrollWidth} wide`);
   if (page.scrollHeight > height) found.push(`the page is ${page.scrollHeight} high`);
 
-  const name = (element) => element.id || element.dataset.melody || element.className;
+  const name = (element) => element.id || element.dataset.melody || element.dataset.kind || element.className;
   // Songs that are scrolled away, or halfway there, are not looked at.
-  const list = document.querySelector("#songs").getBoundingClientRect();
   const away = (element) => {
-    const song = element.closest(".song");
+    const song = element.closest(".songs > .song");
     if (!song) return false;
+    const list = song.parentElement.getBoundingClientRect();
     const { top, bottom } = song.getBoundingClientRect();
     return top < list.top - 0.5 || bottom > list.bottom + 0.5;
   };
@@ -132,12 +136,12 @@ function misfits({ width, height }) {
 function wordsShown() {
   const dot = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
   const words = [];
-  const list = document.querySelector("#songs").getBoundingClientRect();
   const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const { data, parentElement: parent } = walker.currentNode;
     if (!data.trim() || parent.closest(".unseen, .ghost, noscript, [inert]") || !parent.checkVisibility({ visibilityProperty: true })) continue;
-    const song = parent.closest(".song");
+    const song = parent.closest(".songs > .song");
+    const list = song && song.parentElement.getBoundingClientRect();
     if (song && (song.getBoundingClientRect().top < list.top - 0.5 || song.getBoundingClientRect().bottom > list.bottom + 0.5)) continue;
     const range = document.createRange();
     range.selectNodeContents(walker.currentNode);
@@ -257,6 +261,9 @@ describe("the look", { skip: missing, concurrency: 4 }, () => {
       await page.locator("#btn-songs").click();
       assert.equal(await page.locator("#songs [data-melody]").count(), 50);
       assert.equal(await shape(), before, size.join("x"));
+      await page.locator("[data-kind=kids]").click(); // the last one, so this scrolls
+      await page.locator("#btn-back").click();
+      await page.locator("[data-kind=chill]").click();
       await page.locator("[data-melody=more50]").click();
       assert.match(await page.locator("#melody-readout").textContent(), /^50/);
       await page.context().close();

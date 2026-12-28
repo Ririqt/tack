@@ -64,7 +64,8 @@
 
           <!-- One tab per category and one row per song, made by app.js. Covers the rest of the display while it is open. -->
           <div class="songbook" id="songbook" hidden>
-            <div class="kinds" id="kinds" role="tablist" aria-label="Song categories"></div>
+            <div class="songs" id="kinds" role="group" aria-label="Song categories"></div>
+            <button type="button" class="song shelf" id="btn-back" aria-label="Back to the categories"><span aria-hidden="true">‹</span><span class="song-title">BACK</span><span class="shelf-name" id="shelf-name"></span></button>
             <div class="songs" id="songs" role="listbox" aria-label="Songs"></div>
           </div>
 
@@ -96,7 +97,7 @@
           <button type="button" class="switch" id="btn-sound" aria-label="SND: sound" aria-keyshortcuts="M" title="Sound (M)">
             <span class="lamp"></span><span class="switch-name">SND</span><kbd class="shortcut">M</kbd>
           </button>
-          <button type="button" class="switch is-half" id="btn-songs" aria-label="SONGS: choose a song" aria-haspopup="listbox" aria-expanded="false" aria-controls="songbook" aria-keyshortcuts="S" title="Songs (S)">
+          <button type="button" class="switch is-half" id="btn-songs" aria-label="SONGS: choose a category, then a song" aria-expanded="false" aria-controls="songbook" aria-keyshortcuts="S" title="Songs (S)">
             <span class="lamp is-list"></span><span class="switch-name">SONGS</span><kbd class="shortcut">S</kbd>
           </button>
           <button type="button" class="switch is-half" id="btn-guide" aria-label="GUIDE: a ring on the key that shows when to tap" aria-keyshortcuts="G" title="Guide (G)">

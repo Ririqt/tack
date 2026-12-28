@@ -34,6 +34,9 @@
     { id: "pop", name: "Pop", pace: 400 },
     { id: "classical", name: "Classical", pace: 420 },
     { id: "party", name: "Party", pace: 400 },
+    { id: "kpop", name: "K-Pop", pace: 400 },
+    { id: "latin", name: "Latin", pace: 420 },
+    { id: "kids", name: "Kids", pace: 460 },
   ];
 
   // Harmony is either written out as long notes, or found from `tune`, the
@@ -670,6 +673,76 @@
       harmony: octave(-12),
       drums: ["K..k..", "...s.."],
       ending: { tune: "G4+B4+D5+G5", bass: "G2", chord: "G3 B3 D4", harmony: "D5", drums: "KSH" },
+    },
+    {
+      id: "heart", kind: "kpop", title: "Heart Switch", subtitle: "K-pop style",
+      voice: "pulse", kit: "pop", bar: 8, pulse: 4,
+      tune: [
+        "F5 F5 . D5 F5 . G5 .", "E5 . C5 . G4 . C5 .", "E5 E5 . C5 E5 . F5 .", "D5 . A4 . F4 . A4 .",
+        "D5 D5 . F5 Bb5 . A5 .", "G5 . E5 . C5 . E5 .", "A5 . G5 E5 . C5 A4 .", "D5 . F5 . A5 . . .",
+        "Bb5 . A5 . F5 D5 . F5", "G5 . G5 E5 . C5 . E5", "A5 . G5 . E5 C5 . E5", "F5 . F5 D5 . A4 . D5",
+        "Bb4 D5 F5 . Bb4 D5 F5 .", "C5 E5 G5 . C5 E5 G5 .", "E5 . A5 . E5 . C5 .", "A5 . F5 . C5 . F5 .",
+      ],
+      bass: [
+        "Bb1 - Bb1 - Bb1 - Bb1 -", "C2 - C2 - C2 - C2 -", "A2 - A2 - A2 - A2 -", "D2 - D2 - D2 - D2 -",
+        "Bb1 - Bb1 - Bb1 - Bb1 -", "C2 - C2 - C2 - C2 -", "A2 - A2 - A2 - A2 -", "D2 - D2 - D2 - D2 -",
+        "Bb1 - Bb1 - Bb1 - Bb1 -", "C2 - C2 - C2 - C2 -", "A2 - A2 - A2 - A2 -", "D2 - D2 - D2 - D2 -",
+        "Bb1 - Bb1 - Bb1 - Bb1 -", "C2 - C2 - C2 - C2 -", "A2 - A2 - A2 - A2 -", "F2 - F2 - F2 - F2 -",
+      ],
+      chords: [
+        "F3 Bb3 D4", "G3 C4 E4", "A3 C4 E4", "A3 D4 F4",
+        "F3 Bb3 D4", "G3 C4 E4", "A3 C4 E4", "A3 D4 F4",
+        "F3 Bb3 D4", "G3 C4 E4", "A3 C4 E4", "A3 D4 F4",
+        "F3 Bb3 D4", "G3 C4 E4", "A3 C4 E4", "A3 C4 F4",
+      ],
+      harmony: beneath,
+      drums: ["K.k.K.k.", "..S...S.", "h.hhh.hh"],
+      ending: { tune: "F4+A4+C5+F5", bass: "F2", chord: "A3 C4 F4", harmony: "C5", drums: "KSH" },
+    },
+    {
+      id: "playa", kind: "latin", title: "Playa Luna", subtitle: "Latin style",
+      voice: "string", kit: "shaker", bar: 8, pulse: 4,
+      tune: [
+        "E5 . C5 E5 . D5 C5 .", "D5 . A4 D5 . F5 E5 .", "D5 . B4 D5 . C5 B4 .", "G4 . C5 E5 . . . .",
+        "A5 . F5 A5 . G5 F5 .", "F5 . D5 F5 . E5 D5 .", "E5 . B4 G#4 . B4 D5 .", "C5 . B4 A4 . . . .",
+        "A4 D5 . F5 A5 . F5 .", "G5 . F5 D5 . B4 G4 .", "G4 C5 . E5 G5 . E5 .", "F5 . E5 C5 . A4 F4 .",
+        "F4 A4 . D5 F5 . D5 .", "E5 . D5 C5 . A4 E4 .", "E4 G#4 . B4 E5 . D5 .", "C5 B4 . G#4 A4 . . .",
+      ],
+      bass: [
+        "A2 - - A2 - - A2 -", "D2 - - D2 - - D2 -", "G2 - - G2 - - G2 -", "C2 - - C2 - - C2 -",
+        "F2 - - F2 - - F2 -", "D2 - - D2 - - D2 -", "E2 - - E2 - - E2 -", "A2 - - A2 - - A2 -",
+        "D2 - - D2 - - D2 -", "G2 - - G2 - - G2 -", "C2 - - C2 - - C2 -", "F2 - - F2 - - F2 -",
+        "D2 - - D2 - - D2 -", "A2 - - A2 - - A2 -", "E2 - - E2 - - E2 -", "A2 - - A2 - - A2 -",
+      ],
+      chords: [
+        "A3 C4 E4", "A3 D4 F4", "G3 B3 D4", "G3 C4 E4",
+        "A3 C4 F4", "A3 D4 F4", "G#3 B3 D4 E4", "A3 C4 E4",
+        "A3 D4 F4", "G3 B3 D4", "G3 C4 E4", "A3 C4 F4",
+        "A3 D4 F4", "A3 C4 E4", "G#3 B3 D4 E4", "A3 C4 E4",
+      ],
+      harmony: beneath,
+      drums: ["K...K...", "...s..s.", "h.h.h.h."],
+      ending: { tune: "A2+E3+C4+A4", bass: "A2", chord: "A3 C4 E4", harmony: "E5", drums: "KSH" },
+    },
+    {
+      id: "twinkle", kind: "kids", title: "Twinkle Twinkle", subtitle: "Lullaby", pace: 480,
+      voice: "musicbox", kit: "shaker", bar: 8, pulse: 4,
+      tune: [
+        "C5 C5 G5 G5 A5 A5 G5 .", "F5 F5 E5 E5 D5 D5 C5 .", "G5 G5 F5 F5 E5 E5 D5 .", "G5 G5 F5 F5 E5 E5 D5 .",
+        "C5 C5 G5 G5 A5 A5 G5 .", "F5 F5 E5 E5 D5 D5 C5 .", "C5 C5 G5 G5 A5 A5 G5 .", "F5 F5 E5 E5 D5 D5 C5 .",
+        "G5 G5 F5 F5 E5 E5 D5 .", "G5 G5 F5 F5 E5 E5 D5 .", "C5 C5 G5 G5 A5 A5 G5 .", "F5 F5 E5 E5 D5 D5 C5 .",
+      ],
+      bass: [
+        "C2 C2 F2 C2", "F2 C2 G2 C2", "C2 F2 C2 G2", "C2 F2 C2 G2",
+        "C2 C2 F2 C2", "F2 C2 G2 C2",
+      ],
+      chords: [
+        "G3 C4 E4 / G3 C4 E4 / A3 C4 F4 / G3 C4 E4", "A3 C4 F4 / G3 C4 E4 / G3 B3 D4 / G3 C4 E4", "G3 C4 E4 / A3 C4 F4 / G3 C4 E4 / G3 B3 D4", "G3 C4 E4 / A3 C4 F4 / G3 C4 E4 / G3 B3 D4",
+        "G3 C4 E4 / G3 C4 E4 / A3 C4 F4 / G3 C4 E4", "A3 C4 F4 / G3 C4 E4 / G3 B3 D4 / G3 C4 E4",
+      ],
+      harmony: beneath,
+      drums: ["K...k...", "..s...s."],
+      ending: { tune: "C4+E4+G4+C5", bass: "C2", chord: "G3 C4 E4", harmony: "G4", drums: "KSH" },
     },
   ];
 

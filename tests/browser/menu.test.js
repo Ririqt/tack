@@ -99,7 +99,7 @@ describe("the menu and the lesson", { skip: missing, concurrency: 4 }, () => {
     await step(8, "btn-songs");
     await page.locator("#btn-songs").click();
     assert.equal(await shown(page, "#coach"), false);
-    assert.equal(await shown(page, "#songs"), true);
+    assert.equal(await shown(page, "#kinds"), true);
     assert.equal(await text(page, "#best-readout"), "--");
     assert.equal(await page.locator("#btn-play").getAttribute("aria-disabled"), "true");
     assert.equal(await page.locator("[inert]").count(), 0);

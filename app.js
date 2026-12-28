@@ -122,22 +122,24 @@
     $("songs").append(song);
     return song;
   });
-  let shelf = melody.kind; // the category the list is open at
-  const tabs = kinds.map(({ id, name }) => {
-    const tab = document.createElement("button");
-    tab.type = "button";
-    tab.className = "kind";
-    tab.dataset.kind = id;
-    tab.setAttribute("role", "tab");
-    tab.setAttribute("aria-controls", "songs");
-    tab.textContent = name.toUpperCase();
-    tab.addEventListener("click", () => {
-      showKind(id);
-      doorway().focus({ preventScroll: true });
-      say(name);
-    });
-    $("kinds").append(tab);
-    return tab;
+  let shelf = null; // the category that is open, or null while the categories are listed
+  const shelves = kinds.map(({ id, name }) => {
+    const count = melodies.filter(({ kind }) => kind === id).length;
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "song";
+    row.dataset.kind = id;
+    const amount = `${count} ${count === 1 ? "song" : "songs"}`;
+    set(row, "aria-label", `${name}, ${amount}`);
+    for (const [part, text] of [["title", name], ["about", amount], ["best", "›"]]) {
+      const span = document.createElement("span");
+      span.className = `song-${part}`;
+      span.textContent = text.toUpperCase();
+      row.append(span);
+    }
+    row.addEventListener("click", () => openShelf(id));
+    $("kinds").append(row);
+    return row;
   });
 
   /** The mode under the playback, if there is one. */
@@ -256,7 +258,7 @@
       set(songs[i], "aria-label", `${tune.code} ${tune.title}, ${tune.subtitle}, ${best ? `best grade ${best.grade}` : "no grade yet"}`);
       write(songs[i].lastChild, bestOf(tune));
     });
-    const door = doorway();
+    const door = shelf && doorway();
     songs.forEach((song) => set(song, "tabindex", song === door ? 0 : -1));
   }
 
@@ -438,18 +440,33 @@
     return melody.kind === shelf ? songs[melodies.indexOf(melody)] : onShelf()[0];
   }
 
-  function showKind(kind) {
+  /** Brings a row to the middle of its list, ready for the keyboard. */
+  function goTo(row) {
+    const list = row.parentElement;
+    list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+    row.focus({ preventScroll: true });
+  }
+
+  function openShelf(kind) {
     shelf = kind;
     songs.forEach((song, i) => (song.hidden = melodies[i].kind !== kind));
-    tabs.forEach((tab) => {
-      set(tab, "aria-selected", tab.dataset.kind === kind);
-      set(tab, "tabindex", tab.dataset.kind === kind ? 0 : -1);
-      if (tab.dataset.kind === kind) tab.scrollIntoView({ block: "nearest", inline: "nearest" });
-    });
+    const { name } = kinds.find(({ id }) => id === kind);
+    write($("shelf-name"), name.toUpperCase());
+    set($("songs"), "aria-label", `${name} songs`);
+    $("kinds").hidden = true;
+    $("btn-back").hidden = $("songs").hidden = false;
     paintSongs();
-    const list = $("songs");
-    const door = doorway();
-    list.scrollTop = door.offsetTop - (list.clientHeight - door.offsetHeight) / 2;
+    goTo(doorway());
+  }
+
+  /** The list of categories, at the one that was open or else the chosen song's. */
+  function openShelves() {
+    const from = shelf || melody.kind;
+    shelf = null;
+    $("btn-back").hidden = $("songs").hidden = true;
+    $("kinds").hidden = false;
+    shelves.forEach((row) => set(row, "aria-current", row.dataset.kind === melody.kind));
+    goTo(shelves.find((row) => row.dataset.kind === from));
   }
 
   function toggleSongs() {
@@ -461,8 +478,8 @@
     }
     $("songbook").hidden = false;
     set($("btn-songs"), "aria-expanded", true);
-    showKind(melody.kind);
-    doorway().focus({ preventScroll: true });
+    shelf = null;
+    openShelves();
   }
 
   function closeSongs() {
@@ -892,32 +909,25 @@
   $("menu-learn").addEventListener("click", startLesson);
   $("menu-start").addEventListener("click", justPlay);
   $("coach-skip").addEventListener("click", endLesson);
+  $("btn-back").addEventListener("click", openShelves);
   $("songbook").addEventListener("keydown", (event) => {
-    const onTab = tabs.includes(document.activeElement);
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (step) {
-      event.preventDefault();
-      const now = tabs.findIndex((tab) => tab.dataset.kind === shelf);
-      const to = (now + step + tabs.length) % tabs.length;
-      showKind(kinds[to].id);
-      (onTab ? tabs[to] : doorway()).focus({ preventScroll: true });
-      return;
-    }
-    if (onTab && event.key === "ArrowDown") {
-      event.preventDefault();
-      doorway().focus({ preventScroll: true });
-      return;
-    }
-    if (onTab) return;
-    const row = onShelf();
+    const row = shelf ? onShelf() : shelves;
     const last = row.length - 1;
-    const at = row.indexOf(document.activeElement);
-    const to = {
-      ArrowDown: at === last ? 0 : at + 1, ArrowUp: at <= 0 ? last : at - 1, Home: 0, End: last,
-    }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    row[to].focus();
+    const at = row.indexOf(document.activeElement); // -1 on BACK
+    if (shelf && (event.key === "ArrowLeft" || event.key === "Backspace")) {
+      event.preventDefault();
+      openShelves();
+    } else if (!shelf && event.key === "ArrowRight" && at >= 0) {
+      event.preventDefault();
+      openShelf(row[at].dataset.kind);
+    } else {
+      const to = {
+        ArrowDown: at === last ? 0 : at + 1, ArrowUp: at <= 0 ? last : at - 1, Home: 0, End: last,
+      }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      row[to].focus();
+    }
   });
 
   const SHORTCUTS = {

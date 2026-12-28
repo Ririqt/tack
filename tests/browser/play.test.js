@@ -20,7 +20,7 @@ const play = (name, options, body) => test(name, { timeout: 60000 }, async () =>
 
 const text = (page, selector) => page.locator(selector).textContent();
 const tacks = async (page) => Number(await text(page, "#readout"));
-const listed = (page) => page.locator("#songs").isVisible();
+const listed = (page) => page.locator("#songbook").isVisible();
 const focused = (page) => page.evaluate(() => document.activeElement.dataset.melody || document.activeElement.id);
 const chosen = (page) => page.locator("[data-melody][aria-selected=true]").getAttribute("data-melody");
 const soundOn = async (page) => (await page.locator("#btn-sound").getAttribute("aria-pressed")) === "true";
@@ -196,14 +196,19 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     assert.equal(await page.locator("#btn-songs").getAttribute("aria-expanded"), "true");
     assert.equal(await page.locator("#readout").isVisible(), false, "the list has the display to itself");
     const kinds = {};
-    for (const tab of await page.locator(".kind").all()) {
-      await tab.click();
-      assert.equal(await tab.getAttribute("aria-selected"), "true");
-      kinds[await tab.textContent()] = await page.locator("[data-melody]:visible").evaluateAll((all) => all.map((song) => song.dataset.melody));
-      assert.equal(await focused(page), kinds[await tab.textContent()][0], "the list is ready for the keyboard");
+    for (const row of await page.locator("[data-kind]").all()) {
+      const name = await row.locator(".song-title").textContent();
+      const amount = parseInt(await row.locator(".song-about").textContent(), 10);
+      await row.click();
+      assert.equal(await page.locator("#shelf-name").textContent(), name);
+      assert.equal(await row.isVisible(), false, "a category has the list to itself");
+      kinds[name] = await page.locator("[data-melody]:visible").evaluateAll((all) => all.map((song) => song.dataset.melody));
+      assert.equal(kinds[name].length, amount);
+      assert.equal(await focused(page), kinds[name][0], "the list is ready for the keyboard");
       assert.equal(await page.locator("#songs [tabindex='0']").count(), 1);
+      await page.locator("#btn-back").click();
     }
-    assert.deepEqual(Object.keys(kinds), ["CHILL", "POP", "CLASSICAL", "PARTY"]);
+    assert.deepEqual(Object.keys(kinds), ["CHILL", "POP", "CLASSICAL", "PARTY", "K-POP", "LATIN", "KIDS"]);
     assert.deepEqual(Object.values(kinds).flat(), IDS, "every song is in one category");
     assert.equal(await chosen(page), "sunny", "looking around is not choosing");
     await page.locator("[data-kind=classical]").click();
@@ -214,6 +219,9 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
     await page.keyboard.press("Space");
     assert.equal(await tacks(page), 1, "a clicked song does not keep Space");
     await page.locator("#btn-songs").click();
+    assert.equal(await page.locator("[data-melody]:visible").count(), 0, "SONGS always starts with the categories");
+    assert.equal(await page.locator("[aria-current=true]").getAttribute("data-kind"), "classical");
+    await page.locator("[data-kind=classical]").click();
     const [row, list] = [await page.locator("[data-melody=bee]").boundingBox(), await page.locator("#songs").boundingBox()];
     assert.ok(row.y >= list.y - 1 && row.y + row.height <= list.y + list.height + 1, "it opens at the chosen song");
     await page.locator("#btn-songs").click();
@@ -222,46 +230,43 @@ describe("tapping freely", { skip: missing, concurrency: 4 }, () => {
   });
 
   play("the list works by keyboard alone", {}, async (page) => {
+    const kind = () => page.evaluate(() => document.activeElement.dataset.kind);
+    const keys = async (...names) => {
+      for (const name of names) await page.keyboard.press(name);
+    };
     await tabTo(page, "#btn-songs");
-    await page.keyboard.press("Enter");
+    await keys("Enter");
+    assert.equal(await kind(), "chill", "the categories come first");
+    await keys("Enter");
     assert.equal(await focused(page), "sunny");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowUp");
+    await keys("ArrowDown", "ArrowDown", "ArrowUp");
     assert.equal(await focused(page), "lofi");
     assert.equal(await chosen(page), "sunny", "looking is not choosing");
-    await page.keyboard.press("Enter");
+    await keys("Enter");
     assert.equal(await chosen(page), "lofi");
     assert.equal(await listed(page), false);
-    await page.keyboard.press("Space");
+    await keys("Space");
     assert.equal(await tacks(page), 1, "the next Space plays");
 
-    await page.keyboard.press("s");
-    await page.keyboard.press("End");
+    await keys("s", "ArrowRight");
+    assert.equal(await focused(page), "lofi", "at the chosen song");
+    await keys("End");
     assert.equal(await focused(page), "stars");
-    await page.keyboard.press("ArrowDown");
+    await keys("ArrowDown");
     assert.equal(await focused(page), "sunny", "round the end");
-    await page.keyboard.press("ArrowRight");
-    assert.equal(await focused(page), "pocket", "the next category");
-    await page.keyboard.press("ArrowLeft");
-    assert.equal(await focused(page), "lofi", "back at the chosen song");
-    await page.keyboard.press("ArrowLeft");
-    assert.equal(await focused(page), "birthday", "round to the last category");
-    await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.kind), "party");
-    await page.keyboard.press("ArrowLeft");
-    assert.equal(await page.evaluate(() => document.activeElement.dataset.kind), "classical");
-    await page.keyboard.press("ArrowDown");
+    await keys("ArrowLeft", "ArrowUp");
+    assert.equal(await kind(), "kids", "round to the last category");
+    await keys("Home", "ArrowDown", "ArrowDown", "Space");
     assert.equal(await focused(page), "bach");
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("Space");
+    await keys("Shift+Tab", "Enter");
+    assert.equal(await kind(), "classical", "BACK returns to the category that was open");
+    await keys("Enter", "ArrowUp", "Space");
     assert.equal(await chosen(page), "swan");
-    await page.keyboard.press("s");
-    await page.keyboard.press("Escape");
+    await keys("s", "Enter", "Escape");
     assert.equal(await listed(page), false);
     assert.equal(await chosen(page), "swan");
     assert.equal(await tacks(page), 1, "Space in the list picks, and does not play");
-    await page.keyboard.press("Space");
+    await keys("Space");
     assert.equal(await tacks(page), 2);
   });
 

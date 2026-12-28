@@ -585,43 +585,9 @@ body {
 }
 
 .songbook[hidden],
+.songs[hidden],
 .song[hidden] {
   display: none;
-}
-
-.kinds {
-  flex: none;
-  display: flex;
-  overflow: auto hidden; /* for when there are more than fit */
-  scrollbar-width: none;
-  box-shadow: inset 0 -1px 0 var(--lcd-dim);
-}
-
-.kind {
-  appearance: none;
-  flex: 1 0 auto;
-  min-width: 40px;
-  height: 40px;
-  margin: 0;
-  padding: 3px 6px 0;
-  font: inherit;
-  letter-spacing: 0.05em;
-  color: var(--lcd-soft);
-  background: none;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  cursor: pointer;
-}
-
-.kind[aria-selected="true"] {
-  color: var(--lcd-ink);
-  border-color: var(--lcd-ink);
-}
-
-.kind:focus-visible {
-  outline-color: var(--lcd-ink);
-  outline-offset: -3px;
 }
 
 .songs {
@@ -657,6 +623,18 @@ body {
   box-shadow: 0 -1px 0 var(--lcd-ghost);
 }
 
+/* The way back, above the songs of a category. */
+.shelf {
+  flex: none;
+  border-bottom: 2px solid var(--lcd-ink);
+  border-radius: 4px 4px 0 0;
+}
+
+.shelf-name {
+  flex: 1;
+  text-align: right;
+}
+
 .song-title {
   font-size: 13px;
 }
@@ -676,12 +654,12 @@ body {
   color: var(--lcd-soft);
 }
 
-.song[aria-selected="true"],
-.song[aria-selected="true"] span {
+.song:is([aria-selected="true"], [aria-current="true"]),
+.song:is([aria-selected="true"], [aria-current="true"]) span {
   color: var(--lcd-top);
 }
 
-.song[aria-selected="true"] {
+.song:is([aria-selected="true"], [aria-current="true"]) {
   background: var(--lcd-ink);
 }
 
@@ -690,7 +668,7 @@ body {
   outline-offset: -2px;
 }
 
-.song[aria-selected="true"]:focus-visible {
+.song:is([aria-selected="true"], [aria-current="true"]):focus-visible {
   outline-color: var(--lcd-top);
   outline-offset: -4px;
 }
@@ -907,8 +885,7 @@ body {
 }
 
 @media (hover: hover) {
-  .kind:not([aria-selected="true"]):hover,
-  .song:not([aria-selected="true"]):hover {
+  .song:not([aria-selected="true"], [aria-current="true"]):hover {
     background: var(--lcd-track);
   }
 
