@@ -122,7 +122,7 @@ async function launch(root = ROOT) {
       if (!menu) await visit.addInitScript(passMenu);
       if (clock) await visit.clock.install({ time: 0 });
       await visit.goto(address);
-      if (clock) await visit.clock.pauseAt(1000);
+      if (clock) await visit.clock.pauseAt(20000); // later than any page takes to open
       return visit;
     },
     /** A bare page with the sound engine and the tools to measure it. */
